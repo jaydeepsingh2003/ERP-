@@ -36,6 +36,9 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
 import { Chatbot } from "@/components/chatbot";
+import { useUser } from "@/firebase";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 const navItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -43,12 +46,33 @@ const navItems = [
     { href: "/attendance", icon: CheckSquare, label: "Attendance" },
     { href: "/obe", icon: Target, label: "OBE" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
-    { href: "/notifications", icon: Bell, label: "Notifications", badge: 6 },
+    { href: "/notifications", icon: Bell, label: "Notifications" },
     { href: "/audit-trail", icon: History, label: "Audit Trail" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
+    const { user, isUserLoading } = useUser();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/login');
+        }
+    }, [user, isUserLoading, router]);
+
+    if (isUserLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <p>Loading...</p>
+            </div>
+        );
+    }
+    
+    if (!user) {
+        return null;
+    }
+
     return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
       <div className="hidden border-r bg-card md:block">
