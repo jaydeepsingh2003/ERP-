@@ -12,13 +12,15 @@ import { Loader } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Image from 'next/image';
 
 const profileSchema = z.object({
   displayName: z.string().min(1, 'Display name is required'),
   email: z.string().email('Invalid email address').min(1, 'Email is required'),
   phone: z.string().optional(),
+  photo: z.any().optional(),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -26,6 +28,7 @@ type ProfileFormValues = z.infer<typeof profileSchema>;
 export default function StudentProfilePage() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
+  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -43,6 +46,8 @@ export default function StudentProfilePage() {
     },
   });
 
+  const photoRef = form.register('photo');
+
   React.useEffect(() => {
     if (userData) {
       form.reset({
@@ -50,17 +55,47 @@ export default function StudentProfilePage() {
         email: userData.email || '',
         phone: userData.phone || '',
       });
+      setPhotoPreview(userData.photoURL);
     }
   }, [userData, form]);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+              setPhotoPreview(reader.result as string);
+          };
+          reader.readAsDataURL(file);
+      }
+  };
 
   const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
     if (!userDocRef) return;
     
-    const updateData = {
-        ...data,
+    // In a real app, you would upload data.photo[0] to Firebase Storage
+    // and get a download URL to save in Firestore.
+    // For this example, we'll just update the other fields.
+    
+    const { photo, ...profileData } = data;
+
+    const updateData: any = {
+        ...profileData,
         updatedAt: serverTimestamp(),
         profileCompleted: true,
     };
+
+    // If a new photo was selected, it would be uploaded here.
+    // For now, we just show a toast message.
+    if (photo && photo.length > 0) {
+        toast({
+            title: 'Photo Upload (Not Implemented)',
+            description: 'In a real app, the new photo would be uploaded to storage now.',
+        });
+        // After upload, you would get the photoURL and add it to updateData
+        // updateData.photoURL = newPhotoUrl;
+    }
+
 
     try {
         updateDoc(userDocRef, updateData).catch(error => {
@@ -109,14 +144,39 @@ export default function StudentProfilePage() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                     <div className="flex items-center gap-4">
                         <Avatar className="h-20 w-20">
-                            <AvatarImage src={userData?.photoURL} />
-                            <AvatarFallback>{userData?.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                            {photoPreview ? (
+                                <Image src={photoPreview} alt="Profile Preview" width={80} height={80} className="object-cover rounded-full" />
+                            ) : (
+                                <>
+                                    <AvatarImage src={userData?.photoURL} />
+                                    <AvatarFallback>{userData?.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                                </>
+                            )}
                         </Avatar>
                         <div className="grid gap-1">
                             <h2 className="text-xl font-bold">{userData?.displayName}</h2>
                             <p className="text-sm text-muted-foreground">{userData?.email}</p>
                         </div>
                     </div>
+                     <FormField
+                        control={form.control}
+                        name="photo"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Profile Photo</FormLabel>
+                                <FormControl>
+                                    <Input 
+                                        type="file" 
+                                        accept="image/*" 
+                                        {...photoRef} 
+                                        onChange={handlePhotoChange}
+                                    />
+                                </FormControl>
+                                <FormDescription>Upload a new profile picture.</FormDescription>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
 
                     <FormField
                         control={form.control}
