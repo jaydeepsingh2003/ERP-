@@ -32,7 +32,10 @@ export default function PostLoginPage() {
        router.push('/student/dashboard');
     } else if (userData?.role === 'faculty') {
       router.push('/faculty/dashboard');
+    } else if (userData?.role === 'super') {
+       router.push('/dashboard');
     } else {
+       // Default fallback for any other roles or if role is not set
        router.push('/dashboard');
     }
     
