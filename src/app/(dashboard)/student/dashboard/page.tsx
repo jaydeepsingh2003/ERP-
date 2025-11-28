@@ -1,9 +1,12 @@
+'use client';
+
 import {
   Activity,
   ArrowUpRight,
   BookOpen,
   CheckSquare,
   FileText,
+  Loader,
   Target,
   Users,
 } from "lucide-react";
@@ -26,16 +29,77 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useFirebase, useQuery, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-const summaryCards: { title: string; value: string; change: string; icon: React.ElementType }[] = [];
+const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
+  submitted: 'secondary',
+  in_review: 'outline',
+  approved: 'default',
+  rejected: 'destructive',
+};
 
 export default function StudentDashboard() {
+  const { firestore, user } = useFirebase();
+
+  const applicationsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'applications'),
+      where('studentRef', '==', user.uid)
+    );
+  }, [firestore, user]);
+
+  const { data: applications, isLoading: isLoadingApplications } = useQuery(applicationsQuery);
+  const application = applications?.[0];
+
+  const summaryCards: { title: string; value: string; change: string; icon: React.ElementType }[] = [];
+
   return (
     <>
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">Student Dashboard</h1>
       </div>
-      <div className="flex flex-1 rounded-lg" x-chunk="dashboard-01-chunk-0">
+      
+      {isLoadingApplications ? (
+        <Card>
+          <CardContent className="p-6 flex items-center justify-center">
+            <Loader className="h-6 w-6 animate-spin" />
+            <p className="ml-2">Loading your application status...</p>
+          </CardContent>
+        </Card>
+      ) : application ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>My Application Status</CardTitle>
+            <CardDescription>
+              Here is the current status of your admission application.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between">
+            <div className="text-lg font-semibold">
+              {application.formData.program}
+            </div>
+            <Badge variant={statusVariant[application.status]} className="text-base">
+              {application.status.charAt(0).toUpperCase() + application.status.slice(1).replace('_', ' ')}
+            </Badge>
+          </CardContent>
+        </Card>
+      ) : (
+         <Alert>
+          <FileText className="h-4 w-4" />
+          <AlertTitle>No Application Found</AlertTitle>
+          <AlertDescription>
+            You haven't applied for admission yet. Start your application to see your status here.
+             <Button asChild variant="link" className="p-1 h-auto">
+              <Link href="/student/apply">Apply Now</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-1 rounded-lg mt-6" x-chunk="dashboard-01-chunk-0">
          {summaryCards.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
             {summaryCards.map((card, index) => (
