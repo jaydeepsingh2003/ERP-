@@ -12,11 +12,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Loader, PlusCircle } from 'lucide-react';
+import { Loader, PlusCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,7 +30,6 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -60,23 +65,18 @@ function AddCourseDialog() {
 
     const courseData = { ...data, createdAt: serverTimestamp() };
     
-    try {
-      const coursesRef = collection(firestore, 'courses');
-      addDoc(coursesRef, courseData).catch((error) => {
-          const permissionError = new FirestorePermissionError({
-              path: coursesRef.path,
-              operation: 'create',
-              requestResourceData: courseData,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-      });
-      toast({ title: 'Course Added', description: `${data.name} has been created.` });
-      form.reset();
-      setOpen(false);
-    } catch (error) {
-      console.error("Error adding course:", error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not add the course.' });
-    }
+    const coursesRef = collection(firestore, 'courses');
+    addDoc(coursesRef, courseData).catch((error) => {
+        const permissionError = new FirestorePermissionError({
+            path: coursesRef.path,
+            operation: 'create',
+            requestResourceData: courseData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
+    toast({ title: 'Course Added', description: `${data.name} has been created.` });
+    form.reset();
+    setOpen(false);
   };
   
   return (
@@ -158,6 +158,147 @@ function AddCourseDialog() {
   );
 }
 
+
+function EditCourseDialog({ course }: { course: any }) {
+  const { firestore } = useFirebase();
+  const { toast } = useToast();
+  const [open, setOpen] = React.useState(false);
+
+  const form = useForm<CourseFormValues>({
+    resolver: zodResolver(courseSchema),
+    defaultValues: course,
+  });
+
+  const onSubmit: SubmitHandler<CourseFormValues> = async (data) => {
+    if (!firestore) return;
+
+    const courseRef = doc(firestore, 'courses', course.id);
+    const updatedData = { ...data, updatedAt: serverTimestamp() };
+
+    updateDoc(courseRef, updatedData).catch((error) => {
+        const permissionError = new FirestorePermissionError({
+            path: courseRef.path,
+            operation: 'update',
+            requestResourceData: updatedData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
+
+    toast({ title: 'Course Updated', description: `${data.name} has been updated.` });
+    setOpen(false);
+  };
+  
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+         <DialogTrigger asChild>
+            <button className="w-full text-left flex items-center">
+                <Edit className="mr-2 h-4 w-4" />
+                Edit
+            </button>
+        </DialogTrigger>
+      </DropdownMenuItem>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit Course</DialogTitle>
+          <DialogDescription>Update the details for {course.name}.</DialogDescription>
+        </DialogHeader>
+         <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Course Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Introduction to Programming" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="code"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Course Code</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., CS101" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="credits"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Credits</FormLabel>
+                  <FormControl>
+                    <Input type="number" min="1" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <FormField
+              control={form.control}
+              name="semester"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Semester</FormLabel>
+                  <FormControl>
+                    <Input type="number" min="1" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CourseRow({ course }: { course: any }) {
+    return (
+        <TableRow>
+            <TableCell className="font-medium">{course.code}</TableCell>
+            <TableCell>{course.name}</TableCell>
+            <TableCell>{course.credits}</TableCell>
+            <TableCell>{course.semester}</TableCell>
+            <TableCell className="text-right">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <EditCourseDialog course={course} />
+                        <DropdownMenuItem className="text-destructive">
+                            <Trash className="mr-2 h-4 w-4" />
+                            Delete
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </TableCell>
+        </TableRow>
+    );
+}
+
 export default function CoursesPage() {
   const { firestore } = useFirebase();
 
@@ -207,17 +348,7 @@ export default function CoursesPage() {
                 </TableRow>
               ) : (
                 courses.map((course) => (
-                  <TableRow key={course.id}>
-                    <TableCell className="font-medium">{course.code}</TableCell>
-                    <TableCell>{course.name}</TableCell>
-                    <TableCell>{course.credits}</TableCell>
-                    <TableCell>{course.semester}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm">
-                        Edit
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                  <CourseRow key={course.id} course={course} />
                 ))
               )}
             </TableBody>
@@ -227,3 +358,5 @@ export default function CoursesPage() {
     </>
   );
 }
+
+    
