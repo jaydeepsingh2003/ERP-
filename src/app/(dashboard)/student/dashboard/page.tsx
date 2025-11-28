@@ -123,75 +123,17 @@ export default function StudentDashboard() {
           </div>
       </div>
       
-      <div className="grid grid-cols-1 gap-6">
-        <div className="col-span-full">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between w-full">
-                <h3 className="text-lg font-semibold">Your Applications</h3>
-                <Button asChild size="sm" className="ml-auto gap-1">
-                  <Link href="/admissions">
-                    View All
-                    <ArrowUpRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-0">
-              {isLoadingApplications ? (
-                <div className="p-6 flex items-center justify-center">
-                  <Loader className="h-6 w-6 animate-spin" />
-                </div>
-
-              ) : errorApplications ? (
-                <div className="p-6">
-                  <div className="text-sm text-red-600">Error loading applications: {errorApplications.message}</div>
-                </div>
-
-              ) : !applications || applications.length === 0 ? (
-                <div className="p-6">
-                  <div className="text-sm text-slate-600">You have no applications yet.</div>
-                  <div className="mt-3">
-                     <Button asChild variant="default">
-                      <Link href="/#apply">Apply Now</Link>
-                    </Button>
-                  </div>
-                </div>
-
-              ) : (
-                <div className="divide-y">
-                  {applications.map((app) => (
-                    <div key={app.id} className="p-4 flex items-start justify-between">
-                      <div>
-                        <div className="text-sm font-medium">{app.formData?.program || "Application"}</div>
-                        <Badge variant={statusVariant[app.status]} className="mt-1">{app.status.charAt(0).toUpperCase() + app.status.slice(1).replace('_', ' ')}</Badge>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-xs text-slate-400">
-                          {app.submittedAt?.toDate ? format(app.submittedAt.toDate(), "PP") : ""}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3 mt-6">
+      <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader className="flex flex-row items-center">
             <div className="grid gap-2">
-              <CardTitle>Upcoming Deadlines</CardTitle>
+              <CardTitle>Recent Applications</CardTitle>
               <CardDescription>
-                Assignments and exams that are due soon.
+                A list of recent student applications for admission.
               </CardDescription>
             </div>
             <Button asChild size="sm" className="ml-auto gap-1">
-              <Link href="#">
+              <Link href="/admissions">
                 View All
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
@@ -201,31 +143,58 @@ export default function StudentDashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Course</TableHead>
-                  <TableHead>Assignment</TableHead>
-                  <TableHead className="text-right">Due Date</TableHead>
+                  <TableHead>Program</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground">
-                        No upcoming deadlines.
+                {isLoadingApplications ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center h-24">
+                      <Loader className="mx-auto animate-spin text-primary"/>
                     </TableCell>
-                </TableRow>
+                  </TableRow>
+                ) : errorApplications ? (
+                   <TableRow>
+                    <TableCell colSpan={3} className="text-center text-destructive">
+                      Error loading applications.
+                    </TableCell>
+                  </TableRow>
+                ) : !applications || applications.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center">
+                      No recent applications.
+                       <Button asChild variant="link"><Link href="/#apply">Apply Now</Link></Button>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  applications.map(app => (
+                    <TableRow key={app.id}>
+                      <TableCell className="font-medium">{app.formData?.program || 'N/A'}</TableCell>
+                      <TableCell>
+                         <Badge variant={statusVariant[app.status]}>{app.status.charAt(0).toUpperCase() + app.status.slice(1).replace('_', ' ')}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {app.submittedAt?.toDate ? format(app.submittedAt.toDate(), "PPP") : 'N/A'}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Recent Announcements</CardTitle>
+            <CardTitle>Recent Activity</CardTitle>
             <CardDescription>
-              Updates from your courses and the university.
+              An overview of recent user actions in the system.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4">
-            <div className="text-center text-muted-foreground py-8">
-                No recent announcements.
+          <CardContent className="grid gap-8">
+            <div className="flex items-center justify-center text-sm text-muted-foreground py-10">
+              No recent activity.
             </div>
           </CardContent>
         </Card>
