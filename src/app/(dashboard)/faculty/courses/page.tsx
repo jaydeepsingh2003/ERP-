@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -10,81 +11,150 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
 
-export default function FacultyCoursesPage() {
-  const { firestore, user } = useFirebase();
+export default function StudentEnrollmentsPage() {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
+    const [students, setStudents] = React.useState<any[]>([]);
+    const [isLoadingStudents, setIsLoadingStudents] = React.useState(false);
 
-  const coursesQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    // This query assumes a 'facultyId' field on the course document.
-    // This will need to be adjusted based on the final data model for course assignment.
-    return query(
-        collection(firestore, 'courses'), 
-        where('facultyId', '==', user.uid)
-    );
-  }, [firestore, user]);
+    // 1. Fetch all courses for the dropdown
+    const coursesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'courses');
+    }, [firestore]);
+    const { data: allCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-  const { data: myCourses, isLoading } = useQuery(coursesQuery);
+
+    React.useEffect(() => {
+        const fetchStudents = async () => {
+            if (!firestore || !selectedCourseId) {
+                setStudents([]);
+                return;
+            };
+
+            const selectedCourse = allCourses?.find(c => c.id === selectedCourseId);
+            if (!selectedCourse || !selectedCourse.program) {
+                toast({ variant: 'destructive', title: 'Error', description: 'Selected course does not have a program assigned.' });
+                setStudents([]);
+                return;
+            }
+
+            setIsLoadingStudents(true);
+            setStudents([]);
+            
+            try {
+                // Query student profiles who are enrolled in the same program as the course
+                const studentProfilesQuery = query(collection(firestore, 'students'), where('program', '==', selectedCourse.program));
+                const profileSnapshot = await getDocs(studentProfilesQuery);
+                
+                const studentUserIds = profileSnapshot.docs.map(d => d.data().userId);
+                
+                if (studentUserIds.length === 0) {
+                     setStudents([]);
+                     setIsLoadingStudents(false);
+                     return;
+                }
+
+                // Query the users collection to get details like name and email
+                const usersQuery = query(collection(firestore, 'users'), where('uid', 'in', studentUserIds));
+                const usersSnapshot = await getDocs(usersQuery);
+
+                const studentList = usersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+                setStudents(studentList);
+            } catch (error) {
+                console.error("Error fetching students for course:", error);
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not load student roster for this course.' });
+            } finally {
+                setIsLoadingStudents(false);
+            }
+        };
+
+        fetchStudents();
+    }, [selectedCourseId, firestore, toast, allCourses]);
+
 
   return (
     <>
       <div className="flex items-center">
-        <h1 className="text-lg font-semibold md:text-2xl">My Courses</h1>
+        <h1 className="text-lg font-semibold md:text-2xl">Student Enrollments</h1>
       </div>
       <Card>
-        <CardHeader>
-          <CardTitle>Assigned Courses</CardTitle>
-          <CardDescription>
-            Here are the courses you are teaching this semester.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Course Code</TableHead>
-                <TableHead>Course Name</TableHead>
-                <TableHead>Credits</TableHead>
-                <TableHead>Enrolled Students</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
-                    <Loader className="mx-auto animate-spin" />
-                  </TableCell>
-                </TableRow>
-              ) : !myCourses || myCourses.length === 0 ? (
+          <CardHeader>
+            <CardTitle>Course Roster</CardTitle>
+            <CardDescription>Select a course to view the list of enrolled students based on their program.</CardDescription>
+            <div className="pt-4">
+                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingCourses}>
+                    <SelectTrigger className="w-full md:w-[320px]">
+                        <SelectValue placeholder={isLoadingCourses ? "Loading courses..." : "Select a Course"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {isLoadingCourses ? (
+                            <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
+                        ) : allCourses?.length === 0 ? (
+                            <SelectItem value="none" disabled>No courses available</SelectItem>
+                        ) : (
+                            allCourses?.map(course => (
+                                <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
+                            ))
+                        )}
+                    </SelectContent>
+                </Select>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
-                    You are not assigned to any courses.
-                  </TableCell>
+                  <TableHead>Student ID</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ) : (
-                myCourses.map((course) => (
-                  <TableRow key={course.id}>
-                    <TableCell className="font-medium">{course.code}</TableCell>
-                    <TableCell>{course.name}</TableCell>
-                    <TableCell>{course.credits}</TableCell>
-                    <TableCell>{course.students || 0}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm">
-                        View Roster
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              </TableHeader>
+              <TableBody>
+                 {isLoadingStudents ? (
+                    <TableRow>
+                        <TableCell colSpan={4} className="text-center h-24">
+                            <Loader className="mx-auto animate-spin" />
+                        </TableCell>
+                    </TableRow>
+                 ) : !selectedCourseId ? (
+                     <TableRow>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                            Please select a course to view the roster.
+                        </TableCell>
+                    </TableRow>
+                 ) : students.length === 0 ? (
+                     <TableRow>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                            No students are enrolled in this course's program.
+                        </TableCell>
+                    </TableRow>
+                 ) : (
+                    students.map(student => (
+                        <TableRow key={student.id}>
+                            <TableCell className="font-mono text-xs">{student.uid}</TableCell>
+                            <TableCell className="font-medium">{student.displayName}</TableCell>
+                            <TableCell>{student.email}</TableCell>
+                            <TableCell className="text-right">
+                                <Button variant="outline" size="sm">View Profile</Button>
+                            </TableCell>
+                        </TableRow>
+                    ))
+                 )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
     </>
   );
 }
