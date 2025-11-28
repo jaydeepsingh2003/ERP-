@@ -11,13 +11,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 
-const userAvatar = PlaceHolderImages.find(img => img.id === 'user-avatar-1');
 
 export function UserNav() {
   const auth = useAuth();
@@ -38,17 +36,7 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-9 w-9">
-            {user?.photoURL ? (
-              <AvatarImage src={user.photoURL} alt="User Avatar" />
-            ) : (
-              userAvatar && (
-                <AvatarImage
-                  src={userAvatar.imageUrl}
-                  alt="User Avatar"
-                  data-ai-hint={userAvatar.imageHint}
-                />
-              )
-            )}
+            <AvatarImage src={user?.photoURL || ''} alt="User Avatar" />
             <AvatarFallback>{user?.email?.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
           </Avatar>
         </Button>
@@ -62,7 +50,9 @@ export function UserNav() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem>Profile</DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/student/profile">Profile</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem>Settings</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
