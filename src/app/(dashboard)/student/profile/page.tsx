@@ -96,29 +96,29 @@ export default function StudentProfilePage() {
         // updateData.photoURL = newPhotoUrl;
     }
 
-
-    try {
-        updateDoc(userDocRef, updateData).catch(error => {
-             const permissionError = new FirestorePermissionError({
+    await updateDoc(userDocRef, updateData).then(() => {
+        toast({
+            title: 'Profile Updated',
+            description: 'Your profile has been successfully updated.',
+        });
+    }).catch(error => {
+        console.error('Error updating profile:', error);
+        // Only emit a permission error if it's a permission issue.
+        if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'update',
                 requestResourceData: updateData
-             });
-             errorEmitter.emit('permission-error', permissionError);
-        });
-
-      toast({
-        title: 'Profile Updated',
-        description: 'Your profile has been successfully updated.',
-      });
-    } catch (error) {
-      console.error('Error updating profile:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Could not update your profile.',
-      });
-    }
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not update your profile.',
+            });
+        }
+    });
   };
   
   if (isLoadingUser) {
