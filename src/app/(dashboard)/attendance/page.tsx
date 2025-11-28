@@ -22,21 +22,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import type { Student } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const mockStudents: Student[] = [
-  { id: '1', name: 'Liam Johnson', rollNumber: 'CS101' },
-  { id: '2', name: 'Olivia Smith', rollNumber: 'CS102' },
-  { id: '3', name: 'Noah Williams', rollNumber: 'CS103' },
-  { id: '4', name: 'Emma Brown', rollNumber: 'CS104' },
-  { id: '5', name: 'James Jones', rollNumber: 'CS105' },
-];
+const mockStudents: Student[] = [];
 
-const attendanceData = [
-  { name: 'Mon', Present: 90, Absent: 10 },
-  { name: 'Tue', Present: 85, Absent: 15 },
-  { name: 'Wed', Present: 95, Absent: 5 },
-  { name: 'Thu', Present: 88, Absent: 12 },
-  { name: 'Fri', Present: 92, Absent: 8 },
-];
+const attendanceData: { name: string; Present: number; Absent: number }[] = [];
 
 export default function AttendancePage() {
   const [date, setDate] = React.useState<Date | undefined>(new Date());
@@ -91,15 +79,23 @@ export default function AttendancePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mockStudents.map((student) => (
-                  <TableRow key={student.id}>
-                    <TableCell>{student.rollNumber}</TableCell>
-                    <TableCell className="font-medium">{student.name}</TableCell>
-                    <TableCell className="text-center">
-                      <Checkbox id={`att-${student.id}`} defaultChecked/>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {mockStudents.length === 0 ? (
+                    <TableRow>
+                        <TableCell colSpan={3} className="text-center">
+                            No students found for this class.
+                        </TableCell>
+                    </TableRow>
+                ) : (
+                    mockStudents.map((student) => (
+                    <TableRow key={student.id}>
+                        <TableCell>{student.rollNumber}</TableCell>
+                        <TableCell className="font-medium">{student.name}</TableCell>
+                        <TableCell className="text-center">
+                        <Checkbox id={`att-${student.id}`} defaultChecked/>
+                        </TableCell>
+                    </TableRow>
+                    ))
+                )}
               </TableBody>
             </Table>
             <Button className="mt-4">Submit Attendance</Button>

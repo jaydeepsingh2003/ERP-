@@ -25,12 +25,7 @@ import { Loader, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const mockApplications: Application[] = [
-  { id: '1', name: 'John Doe', email: 'john.d@example.com', course: 'Computer Science', status: 'Pending', date: '2024-05-15', applicationText: 'I am a passionate student eager to learn computer science...' },
-  { id: '2', name: 'Jane Smith', email: 'jane.s@example.com', course: 'Business Administration', status: 'Reviewed', date: '2024-05-14', applicationText: 'My goal is to become a leader in the business world...'},
-  { id: '3', name: 'Alice Johnson', email: 'alice.j@example.com', course: 'Psychology', status: 'Approved', date: '2024-05-12', applicationText: 'I am fascinated by the human mind and wish to pursue research...' },
-  { id: '4', name: 'Bob Williams', email: 'bob.w@example.com', course: 'Mechanical Engineering', status: 'Rejected', date: '2024-05-11', applicationText: 'Building things has been my passion since I was a child...' },
-];
+const mockApplications: Application[] = [];
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   Pending: 'secondary',
@@ -82,21 +77,29 @@ export default function AdmissionsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mockApplications.map((app) => (
-                <TableRow key={app.id}>
-                  <TableCell className="font-medium">{app.name}</TableCell>
-                  <TableCell>{app.course}</TableCell>
-                  <TableCell>{app.date}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant[app.status]}>{app.status}</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" onClick={() => handleReview(app)}>
-                      Review
-                    </Button>
+              {mockApplications.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    No applications found.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                mockApplications.map((app) => (
+                  <TableRow key={app.id}>
+                    <TableCell className="font-medium">{app.name}</TableCell>
+                    <TableCell>{app.course}</TableCell>
+                    <TableCell>{app.date}</TableCell>
+                    <TableCell>
+                      <Badge variant={statusVariant[app.status]}>{app.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm" onClick={() => handleReview(app)}>
+                        Review
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>

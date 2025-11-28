@@ -17,15 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import type { AuditLog } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 
-const mockAuditLogs: AuditLog[] = [
-  { id: '1', actor: 'admin@campus.edu', action: 'login', target: 'system', timestamp: '2024-07-29 09:01:15', details: 'Successful login from IP 192.168.1.1' },
-  { id: '2', actor: 'faculty1@campus.edu', action: 'update_attendance', target: 'CS101', timestamp: '2024-07-29 09:05:23', details: 'Marked 30 students present' },
-  { id: '3', actor: 'admissions@campus.edu', action: 'approve_application', target: 'APP-12345', timestamp: '2024-07-29 09:15:02', details: 'Application for John Doe approved' },
-  { id: '4', actor: 'admin@campus.edu', action: 'login_fail', target: 'system', timestamp: '2024-07-29 03:00:45', details: 'Failed login attempt from IP 10.0.0.5' },
-  { id: '5', actor: 'admin@campus.edu', action: 'login_fail', target: 'system', timestamp: '2024-07-29 03:00:50', details: 'Failed login attempt from IP 10.0.0.5' },
-  { id: '6', actor: 'admin@campus.edu', action: 'login_fail', target: 'system', timestamp: '2024-07-29 03:00:55', details: 'Failed login attempt from IP 10.0.0.5' },
-  { id: '7', actor: 'admin@campus.edu', action: 'login', target: 'system', timestamp: '2024-07-29 03:01:00', details: 'Successful login from IP 10.0.0.5' },
-];
+const mockAuditLogs: AuditLog[] = [];
 
 export default function AuditTrailPage() {
     const [isLoading, setIsLoading] = React.useState(false);
@@ -38,8 +30,13 @@ export default function AuditTrailPage() {
         setAnomalyResult(null);
 
         // A real implementation would filter logs or send specific ones.
-        // For this demo, we'll send a subset representing a specific scenario.
-        const logsToScan = mockAuditLogs.filter(log => log.actor === 'admin@campus.edu' && log.timestamp.startsWith('2024-07-29 03:'));
+        const logsToScan = mockAuditLogs;
+        if (logsToScan.length === 0) {
+            setError("No audit logs available to scan.");
+            setIsLoading(false);
+            setAnomalyResult({isAnomalous: false, anomalyScore: 0, explanation: "There are no audit logs to analyze."});
+            return;
+        }
         const auditLogsJson = JSON.stringify(logsToScan, null, 2);
 
         try {
@@ -82,15 +79,23 @@ export default function AuditTrailPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mockAuditLogs.map((log) => (
-                <TableRow key={log.id} className={log.action.includes('fail') ? 'bg-destructive/10' : ''}>
-                  <TableCell>{log.timestamp}</TableCell>
-                  <TableCell className="font-medium">{log.actor}</TableCell>
-                  <TableCell><Badge variant={log.action.includes('fail') ? 'destructive' : 'secondary'}>{log.action}</Badge></TableCell>
-                  <TableCell>{log.target}</TableCell>
-                  <TableCell>{log.details}</TableCell>
+              {mockAuditLogs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    No audit logs found.
+                  </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                mockAuditLogs.map((log) => (
+                  <TableRow key={log.id} className={log.action.includes('fail') ? 'bg-destructive/10' : ''}>
+                    <TableCell>{log.timestamp}</TableCell>
+                    <TableCell className="font-medium">{log.actor}</TableCell>
+                    <TableCell><Badge variant={log.action.includes('fail') ? 'destructive' : 'secondary'}>{log.action}</Badge></TableCell>
+                    <TableCell>{log.target}</TableCell>
+                    <TableCell>{log.details}</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -108,7 +113,7 @@ export default function AuditTrailPage() {
                 </AlertDialogDescription>
             </AlertDialogHeader>
             {isLoading && <div className="flex justify-center p-8"><Loader className="animate-spin h-8 w-8 text-primary"/></div>}
-            {error && <p className="text-destructive text-sm">{error}</p>}
+            {error && !isLoading && <p className="text-destructive text-sm">{error}</p>}
             {anomalyResult && !isLoading && (
                  <div className="space-y-4">
                     <Card>

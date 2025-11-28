@@ -17,13 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const schedule = [
-  { time: '09:00 - 10:00', mon: 'CS101 (A-101)', tue: '', wed: 'CS101 (A-101)', thu: '', fri: 'CS101 (A-101)' },
-  { time: '10:00 - 11:00', mon: 'MA202 (B-203)', tue: 'EE100 (C-105)', wed: 'MA202 (B-203)', thu: 'EE100 (C-105)', fri: 'MA202 (B-203)' },
-  { time: '11:00 - 12:00', mon: '', tue: 'PH105 (A-102)', wed: '', thu: 'PH105 (A-102)', fri: '' },
-  { time: '12:00 - 01:00', mon: 'LUNCH', tue: 'LUNCH', wed: 'LUNCH', thu: 'LUNCH', fri: 'LUNCH' },
-  { time: '01:00 - 02:00', mon: 'CS_LAB (Lab-3)', tue: '', wed: 'CS_LAB (Lab-3)', thu: '', fri: 'CS_LAB (Lab-3)' },
-];
+const schedule: { time: string; mon: string; tue: string; wed: string; thu: string; fri: string }[] = [];
 
 export default function BlockAllocationPage() {
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -79,16 +73,24 @@ export default function BlockAllocationPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {schedule.map((row) => (
-                <TableRow key={row.time}>
-                  <TableCell className="font-medium">{row.time}</TableCell>
-                  <TableCell>{row.mon}</TableCell>
-                  <TableCell>{row.tue}</TableCell>
-                  <TableCell>{row.wed}</TableCell>
-                  <TableCell>{row.thu}</TableCell>
-                  <TableCell>{row.fri}</TableCell>
+              {schedule.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center">
+                    No schedule data available.
+                  </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                schedule.map((row) => (
+                  <TableRow key={row.time}>
+                    <TableCell className="font-medium">{row.time}</TableCell>
+                    <TableCell>{row.mon}</TableCell>
+                    <TableCell>{row.tue}</TableCell>
+                    <TableCell>{row.wed}</TableCell>
+                    <TableCell>{row.thu}</TableCell>
+                    <TableCell>{row.fri}</TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -110,7 +112,7 @@ export default function BlockAllocationPage() {
                     <CardContent className="space-y-4 text-xs">
                         <div>
                             <h4 className="font-semibold mb-1">Current Schedule</h4>
-                            <Textarea readOnly defaultValue={currentScheduleJson} className="h-32 font-mono" />
+                            <Textarea readOnly value={currentScheduleJson} className="h-32 font-mono" />
                         </div>
                         <div>
                             <h4 className="font-semibold mb-1">Resource Availability</h4>

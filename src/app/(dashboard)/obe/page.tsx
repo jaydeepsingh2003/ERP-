@@ -11,21 +11,9 @@ import { Loader, Sparkles } from 'lucide-react';
 import { getPersonalizedLearningPath, PersonalizedLearningPathOutput } from '@/ai/flows/ai-personalized-learning-paths';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const poData = [
-  { name: 'PO1', attainment: 85 },
-  { name: 'PO2', attainment: 92 },
-  { name: 'PO3', attainment: 78 },
-  { name: 'PO4', attainment: 88 },
-  { name: 'PO5', attainment: 95 },
-  { name: 'PO6', attainment: 72 },
-];
+const poData: { name: string; attainment: number }[] = [];
 
-const learningStylesData = [
-    { name: 'Visual', value: 400 },
-    { name: 'Auditory', value: 300 },
-    { name: 'Kinesthetic', value: 300 },
-    { name: 'Reading/Writing', value: 200 },
-];
+const learningStylesData: { name: string; value: number }[] = [];
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
 export default function ObePage() {
@@ -81,6 +69,7 @@ export default function ObePage() {
                 <Bar dataKey="attainment" fill="hsl(var(--primary))" name="Attainment %" />
               </BarChart>
             </ResponsiveContainer>
+             {poData.length === 0 && <p className="text-center text-muted-foreground mt-4">No program outcome data available.</p>}
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">
@@ -99,6 +88,7 @@ export default function ObePage() {
                         <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
                     </PieChart>
                 </ResponsiveContainer>
+                 {learningStylesData.length === 0 && <p className="text-center text-muted-foreground mt-4">No learning style data available.</p>}
             </CardContent>
         </Card>
 
