@@ -9,14 +9,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Loader, Sparkles } from 'lucide-react';
 import { getPersonalizedLearningPath, PersonalizedLearningPathOutput } from '@/ai/flows/ai-personalized-learning-paths';
+import { predictAttendance, PredictAttendanceOutput } from '@/ai/ai-predictive-attendance';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 
 const poData: { name: string; attainment: number }[] = [];
 
 const learningStylesData: { name: string; value: number }[] = [];
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
-export default function ObePage() {
+function PersonalizedLearningPathForm() {
   const [learningPath, setLearningPath] = React.useState<PersonalizedLearningPathOutput | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -48,6 +51,143 @@ export default function ObePage() {
     }
   };
 
+  return (
+    <div className="space-y-4">
+      <form onSubmit={handleSubmit} className="grid md:grid-cols-3 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="studentId-lp">Student ID</Label>
+          <Input id="studentId-lp" name="studentId" placeholder="e.g., STU123" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="performanceData-lp">Performance Data</Label>
+          <Input id="performanceData-lp" name="performanceData" placeholder="e.g., Low in Math, High in Arts" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="learningStyle-lp">Learning Style</Label>
+          <Select name="learningStyle">
+              <SelectTrigger>
+                  <SelectValue placeholder="Select style" />
+              </SelectTrigger>
+              <SelectContent>
+                  <SelectItem value="visual">Visual</SelectItem>
+                  <SelectItem value="auditory">Auditory</SelectItem>
+                  <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
+              </SelectContent>
+          </Select>
+        </div>
+        <div className="md:col-span-3">
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : 'Generate Path'}
+            </Button>
+        </div>
+      </form>
+
+      {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+      
+      {learningPath && (
+          <Card className="bg-muted/50">
+              <CardHeader>
+                  <CardTitle>Recommended Path</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <div>
+                      <h4 className="font-semibold">Path Description</h4>
+                      <p className="text-muted-foreground">{learningPath.recommendedPath}</p>
+                  </div>
+                    <div>
+                      <h4 className="font-semibold">Reasoning</h4>
+                      <p className="text-muted-foreground">{learningPath.reasoning}</p>
+                  </div>
+              </CardContent>
+          </Card>
+      )}
+    </div>
+  );
+}
+
+function PredictiveAttendanceForm() {
+  const [prediction, setPrediction] = React.useState<PredictAttendanceOutput | null>(null);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const studentId = formData.get('studentId') as string;
+    const courseId = formData.get('courseId') as string;
+    const attendanceRecords = formData.get('attendanceRecords') as string;
+    
+    if (!studentId || !courseId || !attendanceRecords) {
+      setError("Please fill all required fields.");
+      return;
+    }
+
+    setIsLoading(true);
+    setPrediction(null);
+    setError(null);
+    
+    try {
+      const result = await predictAttendance({ studentId, courseId, attendanceRecords });
+      setPrediction(result);
+    } catch (e) {
+      console.error(e);
+      setError('Failed to get attendance prediction. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={handleSubmit} className="grid md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="studentId-pa">Student ID</Label>
+          <Input id="studentId-pa" name="studentId" placeholder="e.g., STU123" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="courseId-pa">Course ID</Label>
+          <Input id="courseId-pa" name="courseId" placeholder="e.g., CS101" />
+        </div>
+        <div className="md:col-span-2 space-y-2">
+          <Label htmlFor="attendanceRecords-pa">Historical Attendance Records</Label>
+          <Textarea id="attendanceRecords-pa" name="attendanceRecords" placeholder='e.g., {"2024-08-01": "Present", "2024-08-03": "Absent"}' />
+        </div>
+        <div className="md:col-span-2">
+            <Button type="submit" disabled={isLoading}>
+              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : 'Predict Attendance'}
+            </Button>
+        </div>
+      </form>
+
+      {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+      
+      {prediction && (
+          <Card className="bg-muted/50">
+              <CardHeader>
+                  <CardTitle>Attendance Prediction</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <div>
+                      <h4 className="font-semibold">Predicted Rate</h4>
+                      <p className="text-2xl font-bold text-primary">{(prediction.predictedAttendanceRate * 100).toFixed(1)}%</p>
+                  </div>
+                  <div>
+                      <h4 className="font-semibold">Risk Factors</h4>
+                      <p className="text-muted-foreground">{prediction.riskFactors}</p>
+                  </div>
+                   <div>
+                      <h4 className="font-semibold">Recommendations</h4>
+                      <p className="text-muted-foreground">{prediction.recommendations}</p>
+                  </div>
+              </CardContent>
+          </Card>
+      )}
+    </div>
+  );
+}
+
+
+export default function ObePage() {
   return (
     <>
       <div className="flex items-center">
@@ -94,58 +234,22 @@ export default function ObePage() {
 
         <Card className="lg:col-span-7">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Sparkles className="text-primary"/> AI Personalized Learning Paths</CardTitle>
-            <CardDescription>Generate a custom learning path for a student based on their performance and learning style.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><Sparkles className="text-primary"/> AI Student Analytics</CardTitle>
+            <CardDescription>Generate personalized learning paths and predict student attendance.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="grid md:grid-cols-3 gap-4 mb-4">
-              <div className="space-y-2">
-                <Label htmlFor="studentId">Student ID</Label>
-                <Input id="studentId" name="studentId" placeholder="e.g., CS101" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="performanceData">Performance Data</Label>
-                <Input id="performanceData" name="performanceData" placeholder="e.g., Low in Math, High in Arts" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="learningStyle">Learning Style</Label>
-                <Select name="learningStyle">
-                    <SelectTrigger>
-                        <SelectValue placeholder="Select style" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="visual">Visual</SelectItem>
-                        <SelectItem value="auditory">Auditory</SelectItem>
-                        <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
-                    </SelectContent>
-                </Select>
-              </div>
-              <div className="md:col-span-3">
-                 <Button type="submit" disabled={isLoading}>
-                    {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : 'Generate Path'}
-                 </Button>
-              </div>
-            </form>
-
-            {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-            
-            {learningPath && (
-                <Card className="bg-muted/50">
-                    <CardHeader>
-                        <CardTitle>Recommended Path</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <h4 className="font-semibold">Path Description</h4>
-                            <p className="text-muted-foreground">{learningPath.recommendedPath}</p>
-                        </div>
-                         <div>
-                            <h4 className="font-semibold">Reasoning</h4>
-                            <p className="text-muted-foreground">{learningPath.reasoning}</p>
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
+             <Tabs defaultValue="learning-path">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="learning-path">Personalized Learning Paths</TabsTrigger>
+                    <TabsTrigger value="predictive-attendance">Predictive Attendance</TabsTrigger>
+                </TabsList>
+                <TabsContent value="learning-path" className="pt-4">
+                    <PersonalizedLearningPathForm />
+                </TabsContent>
+                <TabsContent value="predictive-attendance" className="pt-4">
+                    <PredictiveAttendanceForm />
+                </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>
