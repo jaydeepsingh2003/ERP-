@@ -18,7 +18,8 @@ import {
   CalendarCog,
   LayoutDashboard,
   BookOpen,
-  User
+  User,
+  ClipboardPenLine
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ const studentNavItems = [
     { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/student/courses", icon: BookOpen, label: "My Courses" },
     { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
+    { href: "/student/apply", icon: ClipboardPenLine, label: "Apply for Admission" },
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
