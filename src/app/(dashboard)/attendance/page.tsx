@@ -45,9 +45,7 @@ export default function AttendancePage() {
                   <SelectValue placeholder="Select Class" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cs101">CS101 - Intro to Programming</SelectItem>
-                  <SelectItem value="ma202">MA202 - Linear Algebra</SelectItem>
-                  <SelectItem value="ph105">PH105 - Classical Mechanics</SelectItem>
+                  <SelectItem value="none" disabled>No classes available</SelectItem>
                 </SelectContent>
               </Select>
               <Popover>
@@ -98,14 +96,14 @@ export default function AttendancePage() {
                 )}
               </TableBody>
             </Table>
-            <Button className="mt-4">Submit Attendance</Button>
+            <Button className="mt-4" disabled>Submit Attendance</Button>
           </CardContent>
         </Card>
 
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Attendance Analytics</CardTitle>
-            <CardDescription>Weekly attendance trend for CS101.</CardDescription>
+            <CardDescription>Weekly attendance trend for selected class.</CardDescription>
           </CardHeader>
           <CardContent>
              <ResponsiveContainer width="100%" height={300}>
@@ -132,10 +130,15 @@ export default function AttendancePage() {
                   <Bar dataKey="Absent" fill="hsl(var(--destructive))" />
                 </BarChart>
             </ResponsiveContainer>
+             {attendanceData.length === 0 && (
+                <div className="text-center text-muted-foreground p-8">
+                    No attendance data to display.
+                </div>
+             )}
             <Alert className="mt-4">
               <AlertTitle>AI Prediction</AlertTitle>
               <AlertDescription>
-                Attendance is predicted to drop by 5% next week due to upcoming mid-term exams. Consider a revision session to boost engagement.
+                Select a class to see AI-powered attendance predictions and insights.
               </AlertDescription>
             </Alert>
           </CardContent>
