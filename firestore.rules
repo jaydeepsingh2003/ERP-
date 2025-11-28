@@ -229,6 +229,20 @@ service cloud.firestore {
       allow list: if hasRole('faculty') || isAdmin();
       allow create, update, delete: if hasRole('faculty') || isAdmin();
     }
+
+    /**
+     * @description   Manages scheduling blocks for classes and exams.
+     * @path          /blocks/{blockId}
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     * @deny          Anonymous users trying to access block data.
+     * @principle     Public readable, admin writable for core scheduling data.
+     */
+    match /blocks/{blockId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
   }
 }
+
     
