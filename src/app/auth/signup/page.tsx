@@ -60,7 +60,11 @@ export default function SignupPage() {
       router.push('/auth/post-login');
     } catch (error: any) {
       console.error(error);
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+      let description = error.message;
+      if (error.code === 'auth/email-already-in-use') {
+        description = 'This email is already associated with an account. Please log in or use a different email.';
+      }
+      toast({ variant: 'destructive', title: 'Error', description });
     }
   };
   
@@ -80,7 +84,11 @@ export default function SignupPage() {
       router.push('/auth/post-login');
     } catch (error: any) {
       console.error(error);
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
+      let description = error.message;
+      if (error.code === 'auth/email-already-in-use') {
+        description = 'An account with this email address already exists. Please try logging in.';
+      }
+      toast({ variant: 'destructive', title: 'Error', description });
     } finally {
       setIsLoading(false);
     }
