@@ -57,7 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     useEffect(() => {
         if (!isUserLoading && !user) {
-            router.push('/login');
+            router.push('/auth/login');
         }
     }, [user, isUserLoading, router]);
 
@@ -95,7 +95,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 >
                     <item.icon className="h-4 w-4" />
                     {item.label}
-                    {item.badge && <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full">{item.badge}</Badge>}
+                    
                 </Link>
               ))}
             </nav>
@@ -147,7 +147,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     >
                         <item.icon className="h-5 w-5" />
                         {item.label}
-                        {item.badge && <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full">{item.badge}</Badge>}
+                        
                     </Link>
                 ))}
               </nav>

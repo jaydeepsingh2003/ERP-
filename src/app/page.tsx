@@ -42,7 +42,7 @@ const roleCards = [
         role: 'SuperUser',
         description: 'Oversee and manage all aspects of the university ERP system.',
         buttons: [
-            { label: 'Login', href: '/login', variant: 'default' },
+            { label: 'Login', href: '/auth/login', variant: 'default' },
             { label: 'Login with Google', href: '#', variant: 'outline' },
         ],
         icon: Users,
@@ -51,7 +51,7 @@ const roleCards = [
         role: 'Faculty',
         description: 'Manage courses, track attendance, and monitor student progress.',
         buttons: [
-            { label: 'Login', href: '/login', variant: 'default' },
+            { label: 'Login', href: '/auth/login', variant: 'default' },
             { label: 'Login with Google', href: '#', variant: 'outline' },
         ],
         icon: Users,
@@ -60,9 +60,9 @@ const roleCards = [
         role: 'Student',
         description: 'Access your courses, view attendance, and track academic progress.',
         buttons: [
-            { label: 'Login', href: '/login', variant: 'default' },
+            { label: 'Login', href: '/auth/login', variant: 'default' },
             { label: 'Login with Google', href: '#', variant: 'outline' },
-            { label: 'Sign up', href: '/signup', variant: 'secondary' },
+            { label: 'Sign up', href: '/auth/signup', variant: 'secondary' },
         ],
         icon: GraduationCap,
     }
@@ -81,12 +81,12 @@ export default function LandingPage() {
             <Link href="#roles">Roles</Link>
           </Button>
           <Button asChild>
-            <Link href="/login">Login <ArrowRight className="ml-2 h-4 w-4" /></Link>
+            <Link href="/auth/login">Login <ArrowRight className="ml-2 h-4 w-4" /></Link>
           </Button>
         </nav>
         <div className="md:hidden">
              <Button asChild>
-                <Link href="/login">Login</Link>
+                <Link href="/auth/login">Login</Link>
             </Button>
         </div>
       </header>
@@ -112,7 +112,7 @@ export default function LandingPage() {
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
                     <Button size="lg" asChild>
-                        <Link href="/signup">Apply Now <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                        <Link href="/auth/signup">Apply Now <ArrowRight className="ml-2 h-4 w-4" /></Link>
                     </Button>
                     <Button size="lg" variant="outline" asChild>
                         <Link href="#features">Learn More</Link>
