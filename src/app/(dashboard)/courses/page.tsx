@@ -13,16 +13,28 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Loader, PlusCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -270,6 +282,65 @@ function EditCourseDialog({ course }: { course: any }) {
   );
 }
 
+function DeleteCourseDialog({ course }: { course: any }) {
+  const { firestore } = useFirebase();
+  const { toast } = useToast();
+  const [open, setOpen] = React.useState(false);
+
+  const handleDelete = () => {
+    if (!firestore) return;
+    const courseRef = doc(firestore, 'courses', course.id);
+    
+    deleteDoc(courseRef).catch((error) => {
+        const permissionError = new FirestorePermissionError({
+            path: courseRef.path,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
+
+    toast({
+        variant: "destructive",
+        title: "Course Deleted",
+        description: `${course.name} has been permanently deleted.`
+    });
+    setOpen(false);
+  };
+  
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <DropdownMenuItem
+          onSelect={(e) => e.preventDefault()}
+          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+        >
+          <Trash className="mr-2 h-4 w-4" />
+          Delete
+        </DropdownMenuItem>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This action cannot be undone. This will permanently delete the course
+            "{course.name}".
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleDelete}
+            className="bg-destructive hover:bg-destructive/90"
+          >
+            Yes, delete course
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+
 function CourseRow({ course }: { course: any }) {
     return (
         <TableRow>
@@ -287,11 +358,9 @@ function CourseRow({ course }: { course: any }) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
                         <EditCourseDialog course={course} />
-                        <DropdownMenuItem className="text-destructive">
-                            <Trash className="mr-2 h-4 w-4" />
-                            Delete
-                        </DropdownMenuItem>
+                        <DeleteCourseDialog course={course} />
                     </DropdownMenuContent>
                 </DropdownMenu>
             </TableCell>
@@ -358,5 +427,3 @@ export default function CoursesPage() {
     </>
   );
 }
-
-    
