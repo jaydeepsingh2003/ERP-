@@ -30,6 +30,8 @@ const applicationSchema = z.object({
   statement: z.string().min(50, 'Personal statement must be at least 50 characters'),
   previousEducation: z.string().min(1, 'Previous education is required'),
   dateOfBirth: z.string().min(1, 'Date of birth is required'),
+  tenthMarksCard: z.any().optional(),
+  puMarksCard: z.any().optional(),
 });
 
 type ApplicationFormValues = z.infer<typeof applicationSchema>;
@@ -60,10 +62,15 @@ export default function ApplyForAdmissionPage() {
     }
     setIsSubmitting(true);
     
+    // Note: File upload logic is not implemented here.
+    // We are only handling the form data for now.
+    const { tenthMarksCard, puMarksCard, ...formData } = data;
+    
     const applicationData = {
       studentRef: user.uid,
       status: 'submitted',
-      formData: data,
+      formData: formData, // Storing non-file data
+      documents: {}, // Placeholder for document paths
       submittedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -181,6 +188,40 @@ export default function ApplyForAdmissionPage() {
                 )}
                />
               
+                <FormField
+                    control={form.control}
+                    name="tenthMarksCard"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>10th Marks Card</FormLabel>
+                            <FormControl>
+                                <Input type="file" {...form.register('tenthMarksCard')} />
+                            </FormControl>
+                             <FormDescription>
+                                Please upload a PDF or image of your 10th grade marks card.
+                            </FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+
+                <FormField
+                    control={form.control}
+                    name="puMarksCard"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>PU Marks Card</FormLabel>
+                            <FormControl>
+                                <Input type="file" {...form.register('puMarksCard')} />
+                            </FormControl>
+                             <FormDescription>
+                                Please upload a PDF or image of your Pre-University marks card.
+                            </FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Submitting...</> : 'Submit Application'}
               </Button>
