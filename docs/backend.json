@@ -181,6 +181,101 @@
         "submittedAt",
         "updatedAt"
       ]
+    },
+    "FacultyProfile": {
+      "title": "Faculty Profile",
+      "description": "Represents the professional profile of a faculty member.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user this faculty profile belongs to. Links to the users collection."
+        },
+        "department": {
+          "type": "string",
+          "description": "The department the faculty member belongs to."
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of course IDs that the faculty member is teaching."
+        },
+        "office": {
+          "type": "string",
+          "description": "The office location of the faculty member."
+        },
+        "contact": {
+          "type": "string",
+          "description": "Contact information for the faculty member (e.g., office phone)."
+        }
+      },
+      "required": [
+        "userId",
+        "department"
+      ]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Represents an academic course offered by the institution.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The full name of the course."
+        },
+        "code": {
+          "type": "string",
+          "description": "The unique code for the course (e.g., CS101)."
+        },
+        "credits": {
+          "type": "number",
+          "description": "The number of credits the course is worth."
+        },
+        "semester": {
+          "type": "number",
+          "description": "The semester in which the course is typically offered."
+        },
+        "clo": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/CLO"
+          },
+          "description": "An array of Course Learning Outcomes (CLOs)."
+        }
+      },
+      "required": [
+        "name",
+        "code",
+        "credits"
+      ]
+    },
+    "CLO": {
+      "title": "Course Learning Outcome",
+      "description": "Represents a single learning outcome for a course.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "The unique code for the CLO (e.g., CLO-1)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the learning outcome."
+        },
+        "mappedPOs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of Program Outcome (PO) codes that this CLO maps to."
+        }
+      },
+      "required": [
+        "code",
+        "description"
+      ]
     }
   },
   "auth": {
@@ -271,6 +366,38 @@
             {
               "name": "applicationId",
               "description": "The unique identifier for the application."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/faculties/{facultyId}",
+        "definition": {
+          "entityName": "FacultyProfile",
+          "schema": {
+            "$ref": "#/entities/FacultyProfile"
+          },
+          "description": "Stores detailed faculty profiles.",
+          "params": [
+            {
+              "name": "facultyId",
+              "description": "The unique identifier for the faculty member."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/courses/{courseId}",
+        "definition": {
+          "entityName": "Course",
+          "schema": {
+            "$ref": "#/entities/Course"
+          },
+          "description": "Stores information about academic courses.",
+          "params": [
+            {
+              "name": "courseId",
+              "description": "The unique identifier for the course."
             }
           ]
         }
