@@ -36,11 +36,12 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { UserNav } from "@/components/user-nav";
 import { Chatbot } from "@/components/chatbot";
-import { useUser } from "@/firebase";
+import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { doc } from 'firebase/firestore';
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-const navItems = [
+const adminNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/admissions", icon: FileText, label: "Admissions" },
     { href: "/attendance", icon: CheckSquare, label: "Attendance" },
@@ -50,18 +51,46 @@ const navItems = [
     { href: "/audit-trail", icon: History, label: "Audit Trail" },
 ];
 
+const studentNavItems = [
+    { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+    { href: "/student/courses", icon: BookOpen, label: "My Courses" },
+    { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
+    { href: "/student/profile", icon: User, label: "My Profile" },
+];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { user, isUserLoading } = useUser();
     const router = useRouter();
+    const firestore = useFirestore();
+
+    const userDocRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'users', user.uid);
+    }, [firestore, user]);
+
+    const { data: userData, isLoading: isUserDocLoading } = useDoc<{ role: string }>(userDocRef);
+
+    const [navItems, setNavItems] = useState(adminNavItems);
 
     useEffect(() => {
         if (!isUserLoading && !user) {
             router.push('/auth/login');
         }
     }, [user, isUserLoading, router]);
+    
+    useEffect(() => {
+        if (userData) {
+            if (userData.role === 'student') {
+                setNavItems(studentNavItems);
+            } else {
+                setNavItems(adminNavItems);
+            }
+        }
+    }, [userData]);
 
-    if (isUserLoading) {
+
+    if (isUserLoading || isUserDocLoading) {
         return (
             <div className="flex items-center justify-center min-h-screen">
                 <p>Loading...</p>

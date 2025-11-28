@@ -28,16 +28,12 @@ export default function PostLoginPage() {
       return;
     }
 
-    // For now, all roles go to the main dashboard.
-    // This is where you would add role-based routing in the future.
-    // Example:
-    // if (userData?.role === 'admin') {
-    //   router.push('/admin/dashboard');
-    // } else {
-    //   router.push('/dashboard');
-    // }
+    if (userData?.role === 'student') {
+       router.push('/student/dashboard');
+    } else {
+       router.push('/dashboard');
+    }
     
-    router.push('/dashboard');
 
   }, [user, userData, isUserLoading, isUserDocLoading, router]);
 
