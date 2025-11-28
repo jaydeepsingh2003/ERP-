@@ -19,7 +19,8 @@ import {
   LayoutDashboard,
   BookOpen,
   User,
-  ClipboardPenLine
+  ClipboardPenLine,
+  ShieldAlert
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,11 +49,11 @@ const adminNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/admissions", icon: FileText, label: "Admissions" },
     { href: "/courses", icon: BookOpen, label: "Courses" },
-    { href: "/attendance", icon: CheckSquare, label: "Attendance" },
+    { href: "/attendance", icon: CheckSquare, label: "Attendance Analytics" },
+    { href: "/attendance/anomaly-detection", icon: ShieldAlert, label: "Anomaly Detection" },
     { href: "/obe", icon: Target, label: "OBE" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
     { href: "/notifications", icon: Bell, label: "Notifications" },
-    { href: "/audit-trail", icon: History, label: "Audit Trail" },
 ];
 
 const studentNavItems = [
