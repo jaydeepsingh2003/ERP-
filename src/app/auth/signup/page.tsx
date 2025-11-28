@@ -13,7 +13,7 @@ import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, up
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 const loginHeroImage = PlaceHolderImages.find(img => img.id === 'login-hero');
 
@@ -35,18 +35,19 @@ export default function SignupPage() {
     }
   }, [user, isUserLoading, router]);
 
-  const createUserDocument = async (user: any, fullName?: string, role: string = 'student') => {
+  const createUserDocument = async (user: any, displayName?: string, role: string = 'student') => {
     if (!user) return;
     const userRef = doc(firestore, 'users', user.uid);
-    const [firstName, lastName] = fullName ? fullName.split(' ') : [user.displayName || '', ''];
-
     const userData = {
-      id: user.uid,
-      firebaseUid: user.uid,
-      email: user.email,
-      firstName: firstName,
-      lastName: lastName || '',
+      uid: user.uid,
       role: role,
+      email: user.email,
+      displayName: displayName || user.displayName,
+      phone: user.phoneNumber || '',
+      photoURL: user.photoURL || '',
+      profileCompleted: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     };
     await setDoc(userRef, userData, { merge: true });
   };
@@ -55,7 +56,7 @@ export default function SignupPage() {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      await createUserDocument(result.user);
+      await createUserDocument(result.user, result.user.displayName, 'student');
       toast({ title: 'Success', description: 'Account created successfully.' });
       router.push('/auth/post-login');
     } catch (error: any) {
@@ -78,7 +79,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: fullName });
-      await createUserDocument(userCredential.user, fullName);
+      await createUserDocument(userCredential.user, fullName, 'student');
 
       toast({ title: 'Success', description: 'Account created successfully. Please check your email to verify your account.' });
       router.push('/auth/post-login');
