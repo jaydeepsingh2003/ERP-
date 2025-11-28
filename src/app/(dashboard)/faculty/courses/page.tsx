@@ -11,12 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
-const myCourses = [
-    { code: 'CS101', name: 'Introduction to Programming', credits: 3, students: 45 },
-    { code: 'CS305', name: 'Data Structures & Algorithms', credits: 4, students: 35 },
-    { code: 'SE401', name: 'Software Engineering', credits: 3, students: 40 },
-    { code: 'MA202', name: 'Linear Algebra', credits: 3, students: 50 },
-]
+const myCourses: { code: string; name: string; credits: number; students: number }[] = []
 
 export default function FacultyCoursesPage() {
 

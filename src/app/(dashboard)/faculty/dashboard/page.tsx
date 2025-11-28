@@ -24,12 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const summaryCards = [
-    { title: "Courses Assigned", value: "4", change: "1 active", icon: BookOpen },
-    { title: "Total Students", value: "120", change: "Across all courses", icon: Users },
-    { title: "Avg. Attendance", value: "85%", change: "-2% this week", icon: CheckSquare },
-    { title: "Assignments to Grade", value: "15", change: "3 new submissions", icon: FileText },
-];
+const summaryCards: { title: string; value: string; change: string; icon: React.ElementType }[] = [];
 
 export default function FacultyDashboard() {
   return (
@@ -38,24 +33,58 @@ export default function FacultyDashboard() {
         <h1 className="text-lg font-semibold md:text-2xl">Faculty Dashboard</h1>
       </div>
       <div className="flex flex-1 rounded-lg">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
-            {summaryCards.map((card, index) => (
-              <Card key={index}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.title}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{card.value}</div>
-                  <p className="text-xs text-muted-foreground">
-                    {card.change}
-                  </p>
-                </CardContent>
+          {summaryCards.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
+                {summaryCards.map((card, index) => (
+                <Card key={index}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">
+                        {card.title}
+                    </CardTitle>
+                    <card.icon className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                    <div className="text-2xl font-bold">{card.value}</div>
+                    <p className="text-xs text-muted-foreground">
+                        {card.change}
+                    </p>
+                    </CardContent>
+                </Card>
+                ))}
+            </div>
+          )}
+           {summaryCards.length === 0 && (
+            <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
+              <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Courses Assigned</CardTitle>
+                      <BookOpen className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent><div className="text-2xl font-bold">0</div><p className="text-xs text-muted-foreground">No active courses</p></CardContent>
               </Card>
-            ))}
-          </div>
+              <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Students</CardTitle>
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent><div className="text-2xl font-bold">0</div><p className="text-xs text-muted-foreground">No students enrolled</p></CardContent>
+              </Card>
+              <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Avg. Attendance</CardTitle>
+                      <CheckSquare className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent><div className="text-2xl font-bold">N/A</div><p className="text-xs text-muted-foreground">No data available</p></CardContent>
+              </Card>
+               <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Assignments to Grade</CardTitle>
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent><div className="text-2xl font-bold">0</div><p className="text-xs text-muted-foreground">No pending submissions</p></CardContent>
+              </Card>
+            </div>
+          )}
       </div>
       <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
         <Card className="xl:col-span-2">
@@ -84,19 +113,7 @@ export default function FacultyDashboard() {
               </TableHeader>
               <TableBody>
                  <TableRow>
-                    <TableCell>CS101</TableCell>
-                    <TableCell>Introduction to Programming</TableCell>
-                    <TableCell className="text-right">45</TableCell>
-                </TableRow>
-                 <TableRow>
-                    <TableCell>CS305</TableCell>
-                    <TableCell>Data Structures & Algorithms</TableCell>
-                    <TableCell className="text-right">35</TableCell>
-                </TableRow>
-                <TableRow>
-                    <TableCell>SE401</TableCell>
-                    <TableCell>Software Engineering</TableCell>
-                    <TableCell className="text-right">40</TableCell>
+                    <TableCell colSpan={3} className="text-center text-muted-foreground">No courses assigned.</TableCell>
                 </TableRow>
               </TableBody>
             </Table>
@@ -110,24 +127,7 @@ export default function FacultyDashboard() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-             <div className="flex items-start gap-4">
-                <div className="rounded-md bg-muted p-2">
-                    <FileText className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div>
-                    <p className="text-sm font-medium">New Submission in CS101</p>
-                    <p className="text-sm text-muted-foreground">Jane Doe submitted "Lab 5".</p>
-                </div>
-            </div>
-             <div className="flex items-start gap-4">
-                <div className="rounded-md bg-muted p-2">
-                    <Activity className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div>
-                    <p className="text-sm font-medium">Attendance Flagged</p>
-                    <p className="text-sm text-muted-foreground">Attendance for CS305 on Oct 26 is low.</p>
-                </div>
-            </div>
+            <div className="text-center text-muted-foreground py-8">No recent activity.</div>
           </CardContent>
         </Card>
       </div>
