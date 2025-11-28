@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Loader } from 'lucide-react';
 import { useFirebase, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -26,7 +27,7 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function StudentProfilePage() {
-  const { firestore, user } = useFirebase();
+  const { firestore, auth, user } = useFirebase();
   const { toast } = useToast();
   const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
 
@@ -71,54 +72,59 @@ export default function StudentProfilePage() {
   };
 
   const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
-    if (!userDocRef) return;
-    
-    // In a real app, you would upload data.photo[0] to Firebase Storage
-    // and get a download URL to save in Firestore.
-    // For this example, we'll just update the other fields.
+    if (!user || !userDocRef) return;
     
     const { photo, ...profileData } = data;
-
-    const updateData: any = {
-        ...profileData,
-        updatedAt: serverTimestamp(),
-        profileCompleted: true,
-    };
-
-    // If a new photo was selected, it would be uploaded here.
-    // For now, we just show a toast message.
+    
+    // This is where you would upload the 'photo[0]' file to Firebase Storage
+    // and get a new photoURL. For now, we'll just simulate it.
+    let newPhotoUrl = user.photoURL;
     if (photo && photo.length > 0) {
-        toast({
-            title: 'Photo Upload (Not Implemented)',
-            description: 'In a real app, the new photo would be uploaded to storage now.',
-        });
-        // After upload, you would get the photoURL and add it to updateData
-        // updateData.photoURL = newPhotoUrl;
+      toast({
+        title: "File Upload Simulation",
+        description: "In a real app, the file would be uploaded now and the URL would be saved.",
+      });
+      // Example: newPhotoUrl = await uploadFile(photo[0]);
     }
+    
+    const updateData: any = {
+      ...profileData,
+      photoURL: newPhotoUrl,
+      updatedAt: serverTimestamp(),
+      profileCompleted: true,
+    };
+    
+    try {
+      // Update Firebase Auth profile
+      await updateProfile(user, {
+        displayName: updateData.displayName,
+        photoURL: updateData.photoURL,
+      });
 
-    await updateDoc(userDocRef, updateData).then(() => {
-        toast({
-            title: 'Profile Updated',
-            description: 'Your profile has been successfully updated.',
+      // Update Firestore document
+      await updateDoc(userDocRef, updateData);
+
+      toast({
+        title: 'Profile Updated',
+        description: 'Your profile has been successfully updated.',
+      });
+    } catch (error: any) {
+      console.error('Error updating profile:', error);
+      if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: updateData,
         });
-    }).catch(error => {
-        console.error('Error updating profile:', error);
-        // Only emit a permission error if it's a permission issue.
-        if (error.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: userDocRef.path,
-                operation: 'update',
-                requestResourceData: updateData
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: 'Could not update your profile.',
-            });
-        }
-    });
+        errorEmitter.emit('permission-error', permissionError);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Could not update your profile. ' + error.message,
+        });
+      }
+    }
   };
   
   if (isLoadingUser) {
