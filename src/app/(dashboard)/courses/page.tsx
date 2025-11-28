@@ -47,12 +47,14 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const courseSchema = z.object({
   name: z.string().min(1, 'Course name is required'),
   code: z.string().min(1, 'Course code is required'),
   credits: z.coerce.number().min(1, 'Credits must be at least 1'),
   semester: z.coerce.number().min(1, 'Semester must be at least 1'),
+  program: z.string().min(1, 'Program is required'),
 });
 
 type CourseFormValues = z.infer<typeof courseSchema>;
@@ -69,6 +71,7 @@ function AddCourseDialog() {
       code: '',
       credits: 1,
       semester: 1,
+      program: '',
     },
   });
 
@@ -133,30 +136,54 @@ function AddCourseDialog() {
             />
             <FormField
               control={form.control}
-              name="credits"
+              name="program"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Credits</FormLabel>
-                  <FormControl>
-                    <Input type="number" min="1" {...field} />
-                  </FormControl>
+                  <FormLabel>Program</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a program" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
+                      <SelectItem value="B.B.A.">B.B.A.</SelectItem>
+                      <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
-             <FormField
-              control={form.control}
-              name="semester"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Semester</FormLabel>
-                  <FormControl>
-                    <Input type="number" min="1" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="credits"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Credits</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="semester"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Semester</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -245,30 +272,54 @@ function EditCourseDialog({ course }: { course: any }) {
             />
             <FormField
               control={form.control}
-              name="credits"
+              name="program"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Credits</FormLabel>
-                  <FormControl>
-                    <Input type="number" min="1" {...field} />
-                  </FormControl>
+                  <FormLabel>Program</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a program" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                       <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
+                      <SelectItem value="B.B.A.">B.B.A.</SelectItem>
+                      <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
-             <FormField
-              control={form.control}
-              name="semester"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Semester</FormLabel>
-                  <FormControl>
-                    <Input type="number" min="1" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="credits"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Credits</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="semester"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Semester</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -346,6 +397,7 @@ function CourseRow({ course }: { course: any }) {
         <TableRow>
             <TableCell className="font-medium">{course.code}</TableCell>
             <TableCell>{course.name}</TableCell>
+            <TableCell>{course.program}</TableCell>
             <TableCell>{course.credits}</TableCell>
             <TableCell>{course.semester}</TableCell>
             <TableCell className="text-right">
@@ -397,6 +449,7 @@ export default function CoursesPage() {
               <TableRow>
                 <TableHead>Course Code</TableHead>
                 <TableHead>Course Name</TableHead>
+                <TableHead>Program</TableHead>
                 <TableHead>Credits</TableHead>
                 <TableHead>Semester</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -405,13 +458,13 @@ export default function CoursesPage() {
             <TableBody>
               {isLoadingCourses ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
+                  <TableCell colSpan={6} className="text-center">
                     <Loader className="mx-auto animate-spin" />
                   </TableCell>
                 </TableRow>
               ) : !courses || courses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
+                  <TableCell colSpan={6} className="text-center">
                     No courses found. Add a new course to get started.
                   </TableCell>
                 </TableRow>
@@ -427,3 +480,5 @@ export default function CoursesPage() {
     </>
   );
 }
+
+    
