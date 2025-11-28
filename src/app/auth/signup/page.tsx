@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useAuth, useFirestore, useUser, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -36,7 +36,7 @@ export default function SignupPage() {
   }, [user, isUserLoading, router]);
 
   const createUserDocument = async (user: any, displayName?: string, role: string = 'student') => {
-    if (!user) return;
+    if (!user || !firestore) return;
     const userRef = doc(firestore, 'users', user.uid);
     const userData = {
       uid: user.uid,
@@ -49,13 +49,24 @@ export default function SignupPage() {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    await setDoc(userRef, userData, { merge: true });
+    
+    // Non-blocking write with detailed error handling
+    setDoc(userRef, userData, { merge: true }).catch((error) => {
+        console.error("Error creating user document: ", error);
+        const permissionError = new FirestorePermissionError({
+            path: userRef.path,
+            operation: 'create',
+            requestResourceData: userData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    });
   };
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
+      // The user document creation is now non-blocking
       await createUserDocument(result.user, result.user.displayName, 'student');
       toast({ title: 'Success', description: 'Account created successfully.' });
       router.push('/auth/post-login');
@@ -79,6 +90,7 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, { displayName: fullName });
+      // The user document creation is now non-blocking
       await createUserDocument(userCredential.user, fullName, 'student');
 
       toast({ title: 'Success', description: 'Account created successfully. Please check your email to verify your account.' });
