@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import {
   Table,
   TableBody,
@@ -10,10 +11,24 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-
-const myCourses: { code: string; name: string; credits: number; students: number }[] = []
+import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { Loader } from 'lucide-react';
 
 export default function FacultyCoursesPage() {
+  const { firestore, user } = useFirebase();
+
+  const coursesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    // This query assumes a 'facultyId' field on the course document.
+    // This will need to be adjusted based on the final data model for course assignment.
+    return query(
+        collection(firestore, 'courses'), 
+        where('facultyId', '==', user.uid)
+    );
+  }, [firestore, user]);
+
+  const { data: myCourses, isLoading } = useQuery(coursesQuery);
 
   return (
     <>
@@ -39,7 +54,13 @@ export default function FacultyCoursesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {myCourses.length === 0 ? (
+              {isLoading ? (
+                 <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    <Loader className="mx-auto animate-spin" />
+                  </TableCell>
+                </TableRow>
+              ) : !myCourses || myCourses.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center">
                     You are not assigned to any courses.
@@ -47,11 +68,11 @@ export default function FacultyCoursesPage() {
                 </TableRow>
               ) : (
                 myCourses.map((course) => (
-                  <TableRow key={course.code}>
+                  <TableRow key={course.id}>
                     <TableCell className="font-medium">{course.code}</TableCell>
                     <TableCell>{course.name}</TableCell>
                     <TableCell>{course.credits}</TableCell>
-                    <TableCell>{course.students}</TableCell>
+                    <TableCell>{course.students || 0}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm">
                         View Roster
