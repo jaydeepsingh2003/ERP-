@@ -276,6 +276,49 @@
         "code",
         "description"
       ]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Represents an attendance session for a specific course and slot.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "description": "The unique identifier for the attendance session."
+        },
+        "courseRef": {
+          "type": "string",
+          "description": "A reference to the document in the 'courses' collection."
+        },
+        "facultyRef": {
+          "type": "string",
+          "description": "The UID of the faculty member who took the attendance."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "The date of the attendance session."
+        },
+        "slot": {
+          "type": "string",
+          "description": "The time slot for the attendance session (e.g., '9:00-10:00')."
+        },
+        "present": {
+          "type": "object",
+          "description": "A map where keys are student UIDs and values are booleans indicating presence.",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "sessionId",
+        "courseRef",
+        "facultyRef",
+        "date",
+        "slot",
+        "present"
+      ]
     }
   },
   "auth": {
@@ -398,6 +441,22 @@
             {
               "name": "courseId",
               "description": "The unique identifier for the course."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/attendance/{sessionId}",
+        "definition": {
+          "entityName": "Attendance",
+          "schema": {
+            "$ref": "#/entities/Attendance"
+          },
+          "description": "Stores attendance records for a specific class session.",
+          "params": [
+            {
+              "name": "sessionId",
+              "description": "The unique identifier for the attendance session."
             }
           ]
         }

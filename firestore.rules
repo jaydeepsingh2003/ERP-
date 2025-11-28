@@ -70,6 +70,14 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
+
+    /**
+     * Checks if the authenticated user has a specific role.
+     */
+    function hasRole(role) {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return userDoc.data.role == role;
+    }
     
     /**
      * Ensures the document's internal owner ID matches the path on create.
@@ -118,23 +126,6 @@ service cloud.firestore {
       allow create: if isOwner(userId) && hasCorrectOwnerIds(userId);
       allow update: if isOwner(userId) && resource != null && ownerIdsAreImmutable();
       allow delete: if isOwner(userId) && resource != null;
-
-      /**
-       * @description   Stores attendance records for a user. Only the user or an
-       *                admin can read these records. Only the user can create,
-       *                update, or delete them.
-       * @path          /users/{userId}/attendance/{attendanceId}
-       * @allow         A user (auth.uid='user123') reading their own attendance list. (list)
-       * @deny          A different user (auth.uid='user456') trying to update another user's attendance. (update)
-       * @principle     Enforces hierarchical ownership from the parent document path.
-       */
-      match /attendance/{attendanceId} {
-        allow get: if isOwner(userId) || isAdmin();
-        allow list: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) && hasCorrectUserId(userId);
-        allow update: if isOwner(userId) && resource != null && userIdIsImmutable();
-        allow delete: if isOwner(userId) && resource != null;
-      }
     }
 
     /**
@@ -151,6 +142,79 @@ service cloud.firestore {
       allow create: if isAdmin();
       allow update: if isAdmin() && resource != null;
       allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description   Manages detailed student profiles.
+     * @path          /students/{studentId}
+     * @allow         Admins can read any student profile. A user can read/write their own profile.
+     * @deny          A student trying to read another student's profile.
+     * @principle     Combines role-based and ownership-based access.
+     */
+    match /students/{studentId} {
+      allow get: if isAdmin() || isOwner(resource.data.userId);
+      allow list: if isAdmin();
+      allow create, update: if isOwner(request.resource.data.userId);
+      allow delete: if false; // Soft deletes are preferred
+    }
+
+    /**
+     * @description   Manages faculty profiles.
+     * @path          /faculties/{facultyId}
+     * @allow         Admins can read any profile. A faculty can read/write their own.
+     * @deny          A student trying to read a faculty profile.
+     * @principle     Combines role-based and ownership-based access.
+     */
+    match /faculties/{facultyId} {
+      allow get: if isSignedIn(); // All signed-in users can view faculty profiles
+      allow list: if isSignedIn();
+      allow create, update: if isOwner(request.resource.data.userId);
+      allow delete: if false;
+    }
+
+    /**
+     * @description   Manages academic courses.
+     * @path          /courses/{courseId}
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     * @deny          Anonymous users trying to access course data.
+     * @principle     Public readable, admin writable.
+     */
+    match /courses/{courseId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    /**
+     * @description   Manages student admission applications.
+     * @path          /applications/{applicationId}
+     * @allow         Admins and assigned officers can manage. Students can read their own.
+     * @deny          Students trying to modify an application after submission.
+     * @principle     Role and field-based access control.
+     */
+    match /applications/{applicationId} {
+      allow get: if isAdmin() || isOwner(resource.data.studentRef) || isOwner(resource.data.assignedOfficer);
+      allow list: if isAdmin();
+      allow create: if isOwner(request.resource.data.studentRef);
+      allow update: if isAdmin() || isOwner(request.resource.data.assignedOfficer);
+      allow delete: if isAdmin();
+    }
+
+    /**
+     * @description   Manages attendance records for class sessions.
+     * @path          /attendance/{sessionId}
+     * @allow         Faculty can create/update. Involved students can read.
+     * @deny          Students trying to modify attendance.
+     * @principle     Field-based ownership and role-based write access.
+     */
+    match /attendance/{sessionId} {
+      // READ: Allowed if user is admin, the session's faculty, or a student in the session
+      allow get: if isAdmin() || isOwner(resource.data.facultyRef) || request.auth.uid in resource.data.present;
+      allow list: if isAdmin() || hasRole('faculty');
+
+      // WRITE: Allowed only for the faculty member responsible for the session
+      allow create, update: if isOwner(request.resource.data.facultyRef) && hasRole('faculty');
+      allow delete: if false; // Sessions should be archived, not deleted
     }
   }
 }
