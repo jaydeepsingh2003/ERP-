@@ -1,0 +1,156 @@
+/**
+ * This ruleset enforces a security model based on user ownership and a database-driven
+ * administrative role system for the CampusConnect ERP application.
+ *
+ * Core Philosophy:
+ * The security model is two-tiered:
+ * 1. User Ownership: Users have full control over their own data, which is
+ *    structurally isolated within a user-specific path (`/users/{userId}`).
+ * 2. Role-Based Access Control (RBAC): A separate top-level collection,
+ *    `/roles_admin`, acts as an Access Control List (ACL). The existence of a
+ *    user's UID as a document ID in this collection grants them system-wide
+ *    administrative privileges, primarily for read-only auditing and management.
+ *
+ * Data Structure:
+ * All user-specific data, such as profiles and attendance records, is organized
+ * hierarchically under `/users/{userId}`. This path-based nesting is the primary
+ * mechanism for enforcing ownership. Administrative roles are managed separately
+ * in `/roles_admin/{userId}` to segregate authorization logic from user data.
+ *
+ * Key Security Decisions:
+ * - Admin Roles via Firestore: Admin status is determined by the existence of a
+ *   document in the `/roles_admin` collection, not by Firebase Auth custom claims.
+ *   This makes role management auditable and modifiable directly within the database.
+ * - No User Listing: To prevent data scraping and protect user privacy, listing
+ *   the top-level `/users` collection is explicitly disallowed.
+ * - Admins Have Read-Only Access: Administrators are granted read-only access to
+ *   user data for auditing and support purposes but cannot modify user data directly.
+ *   Only the data owner can perform write operations.
+ * - Secure by Default: Access is denied by default. Rules are written to
+ *   explicitly grant the minimum necessary permissions.
+ *
+ * Denormalization for Authorization:
+ * This ruleset relies on denormalization for efficient authorization. The existence
+ * of a document at `/roles_admin/{userId}` is a denormalized signal of admin status,
+ * allowing for a fast `exists()` check instead of reading a document's contents.
+ * Similarly, user subcollection documents (like attendance) are expected to contain
+ * a denormalized `userId` field to link them back to their owner, which is
+ * validated on write operations.
+ *
+ * Structural Segregation:
+ * The separation of the `/users` collection (for user data) from the `/roles_admin`
+ * collection (for authorization data) is a key example of structural segregation.
+ * This ensures that sensitive authorization logic is isolated and can be secured
+ * with a much stricter set of rules than general user data.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for reusable logic
+    
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    /**
+     * Checks if the authenticated user's UID matches the resource's owner ID.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Checks if the authenticated user is an administrator by verifying the
+     * existence of a document in the roles_admin collection.
+     */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+    
+    /**
+     * Ensures the document's internal owner ID matches the path on create.
+     * This is crucial for establishing the relational link correctly.
+     */
+    function hasCorrectOwnerIds(userId) {
+      let data = request.resource.data;
+      return data.id == userId && data.firebaseUid == request.auth.uid;
+    }
+    
+    /**
+     * Ensures the document's internal owner IDs are immutable on update.
+     * This prevents re-assigning a user profile to a different user.
+     */
+    function ownerIdsAreImmutable() {
+      let incomingData = request.resource.data;
+      let existingData = resource.data;
+      return incomingData.id == existingData.id && incomingData.firebaseUid == existingData.firebaseUid;
+    }
+    
+    /**
+     * Ensures a subcollection document contains the correct denormalized userId on create.
+     */
+    function hasCorrectUserId(userId) {
+      return request.resource.data.userId == userId;
+    }
+    
+    /**
+     * Ensures the denormalized userId field on a subcollection document is immutable.
+     */
+    function userIdIsImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description   Manages user profiles. Users can create, read, and update their
+     *                own profile. Admins are granted read-only access.
+     * @path          /users/{userId}
+     * @allow         A user (auth.uid='user123') creating their own profile at /users/user123. (create)
+     * @deny          An anonymous user trying to list all user profiles. (list)
+     * @principle     Restricts access to a user's own data tree and validates relational integrity.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+      allow create: if isOwner(userId) && hasCorrectOwnerIds(userId);
+      allow update: if isOwner(userId) && resource != null && ownerIdsAreImmutable();
+      allow delete: if isOwner(userId) && resource != null;
+
+      /**
+       * @description   Stores attendance records for a user. Only the user or an
+       *                admin can read these records. Only the user can create,
+       *                update, or delete them.
+       * @path          /users/{userId}/attendance/{attendanceId}
+       * @allow         A user (auth.uid='user123') reading their own attendance list. (list)
+       * @deny          A different user (auth.uid='user456') trying to update another user's attendance. (update)
+       * @principle     Enforces hierarchical ownership from the parent document path.
+       */
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) || isAdmin();
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && hasCorrectUserId(userId);
+        allow update: if isOwner(userId) && resource != null && userIdIsImmutable();
+        allow delete: if isOwner(userId) && resource != null;
+      }
+    }
+
+    /**
+     * @description   Manages admin privileges. Only existing admins can read or
+     *                write to this collection to grant or revoke admin status.
+     * @path          /roles_admin/{userId}
+     * @allow         An admin user creating a document to make another user an admin. (create)
+     * @deny          A non-admin user trying to read the list of admins. (list)
+     * @principle     Secures authorization data by restricting access to authorized roles only.
+     */
+    match /roles_admin/{userId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+  }
+}
