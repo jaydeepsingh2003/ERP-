@@ -242,7 +242,18 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
+
+    /**
+     * @description   Manages room information.
+     * @path          /rooms/{roomId}
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     * @deny          Anonymous users trying to access room data.
+     * @principle     Public readable, admin writable for campus resources.
+     */
+    match /rooms/{roomId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
   }
 }
-
-    
