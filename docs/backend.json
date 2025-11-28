@@ -476,6 +476,34 @@
         "preferredSlots",
         "status"
       ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Represents a user-specific notification.",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "The UID of the user who should receive the notification."
+        },
+        "type": {
+          "type": "string",
+          "description": "The category or type of the notification."
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the notification message."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Indicates whether the user has read the notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the notification was created."
+        }
+      }
     }
   },
   "auth": {
@@ -678,6 +706,22 @@
             {
               "name": "requestId",
               "description": "The unique identifier for the timetable request."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/notifications/{notifId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": {
+            "$ref": "#/entities/Notification"
+          },
+          "description": "Stores user-specific notifications.",
+          "params": [
+            {
+              "name": "notifId",
+              "description": "The unique identifier for the notification."
             }
           ]
         }

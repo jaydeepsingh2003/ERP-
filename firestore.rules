@@ -270,5 +270,20 @@ service cloud.firestore {
       allow update: if isAdmin(); // Only admins can approve/reject
       allow delete: if isOwner(resource.data.by);
     }
+
+    /**
+     * @description   Manages user notifications.
+     * @path          /notifications/{notifId}
+     * @allow         Users can read/update/delete their own notifications. Admins/faculty can create them.
+     * @deny          Users trying to access another user's notifications.
+     * @principle     Ownership-based access for personal alerts.
+     */
+    match /notifications/{notifId} {
+      allow get, delete: if isOwner(resource.data.to);
+      allow list: if false; // Users should query for their own notifications, not list all.
+      allow create: if hasRole('faculty') || isAdmin();
+      // Allow user to only update the 'read' status
+      allow update: if isOwner(resource.data.to) && request.resource.data.keys().hasOnly(['read']);
+    }
   }
 }
