@@ -129,15 +129,9 @@ export default function StudentDashboard() {
             <div className="grid gap-2">
               <CardTitle>Recent Applications</CardTitle>
               <CardDescription>
-                A list of recent student applications for admission.
+                Your application status at a glance.
               </CardDescription>
             </div>
-            <Button asChild size="sm" className="ml-auto gap-1">
-              <Link href="/admissions">
-                View All
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
-            </Button>
           </CardHeader>
           <CardContent>
             <Table>
