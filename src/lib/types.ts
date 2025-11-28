@@ -3,7 +3,7 @@ export type Application = {
   name: string;
   email: string;
   course: string;
-  status: 'Pending' | 'Reviewed' | 'Approved' | 'Rejected';
+  status: 'submitted' | 'in_review' | 'approved' | 'rejected';
   date: string;
   applicationText: string;
 };
