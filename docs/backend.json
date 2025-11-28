@@ -435,6 +435,47 @@
         "capacity",
         "location"
       ]
+    },
+    "TimetableRequest": {
+      "title": "Timetable Request",
+      "description": "Represents a faculty member's request for specific timetable slots for a course.",
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "description": "The UID of the faculty member making the request."
+        },
+        "courseRef": {
+          "type": "string",
+          "description": "A reference to the document in the 'courses' collection."
+        },
+        "preferredSlots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of preferred time slots."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the request.",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason for the preferred slots request."
+        }
+      },
+      "required": [
+        "by",
+        "courseRef",
+        "preferredSlots",
+        "status"
+      ]
     }
   },
   "auth": {
@@ -621,6 +662,22 @@
             {
               "name": "roomId",
               "description": "The unique identifier for the room."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/timetableRequests/{requestId}",
+        "definition": {
+          "entityName": "TimetableRequest",
+          "schema": {
+            "$ref": "#/entities/TimetableRequest"
+          },
+          "description": "Stores faculty requests for timetable slots.",
+          "params": [
+            {
+              "name": "requestId",
+              "description": "The unique identifier for the timetable request."
             }
           ]
         }

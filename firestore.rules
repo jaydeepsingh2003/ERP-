@@ -255,5 +255,20 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
+    
+    /**
+     * @description   Manages faculty requests for timetable slots.
+     * @path          /timetableRequests/{requestId}
+     * @allow         Faculty can create and read their own requests. Admins can read all and update status.
+     * @deny          Faculty trying to update another faculty's request.
+     * @principle     Ownership-based create/read combined with role-based management.
+     */
+    match /timetableRequests/{requestId} {
+      allow get: if isOwner(resource.data.by) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(request.resource.data.by) && hasRole('faculty');
+      allow update: if isAdmin(); // Only admins can approve/reject
+      allow delete: if isOwner(resource.data.by);
+    }
   }
 }
