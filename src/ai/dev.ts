@@ -1,1 +1,9 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/ai-powered-chatbot-assistance.ts';
+import '@/ai/flows/ai-personalized-learning-paths.ts';
+import '@/ai/flows/ai-audit-anomaly-detection.ts';
+import '@/ai/flows/ai-personalized-notifications.ts';
+import '@/ai/flows/ai-application-review.ts';
+import '@/ai/flows/ai-dynamic-schedule-adjustment.ts';
