@@ -85,7 +85,7 @@ service cloud.firestore {
      */
     function hasCorrectOwnerIds(userId) {
       let data = request.resource.data;
-      return data.id == userId && data.firebaseUid == request.auth.uid;
+      return data.uid == userId;
     }
     
     /**
@@ -95,7 +95,7 @@ service cloud.firestore {
     function ownerIdsAreImmutable() {
       let incomingData = request.resource.data;
       let existingData = resource.data;
-      return incomingData.id == existingData.id && incomingData.firebaseUid == existingData.firebaseUid;
+      return incomingData.uid == existingData.uid;
     }
     
     /**

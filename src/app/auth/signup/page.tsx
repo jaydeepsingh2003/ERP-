@@ -40,6 +40,7 @@ export default function SignupPage() {
     const userRef = doc(firestore, 'users', user.uid);
     const userData = {
       uid: user.uid,
+      id: user.uid, // Add the 'id' field to match security rules
       role: role,
       email: user.email,
       displayName: displayName || user.displayName,
@@ -69,11 +70,14 @@ export default function SignupPage() {
       await createUserDocument(result.user, result.user.displayName, 'student');
       toast({ title: 'Success', description: 'Account created successfully.' });
       router.push('/auth/post-login');
-    } catch (error: any) {
+    } catch (error: any)
+      {
       console.error(error);
-      let description = error.message;
+      let description = 'An error occurred during sign-up.';
       if (error.code === 'auth/email-already-in-use') {
         description = 'This email is already associated with an account. Please log in or use a different email.';
+      } else if (error instanceof FirestorePermissionError) {
+        description = "There was a problem setting up your account profile. Please contact support.";
       }
       toast({ variant: 'destructive', title: 'Error', description });
     }
@@ -99,6 +103,8 @@ export default function SignupPage() {
       let description = error.message;
       if (error.code === 'auth/email-already-in-use') {
         description = 'An account with this email address already exists. Please try logging in.';
+      } else if (error instanceof FirestorePermissionError) {
+        description = "There was a problem setting up your account profile. Please contact support.";
       }
       toast({ variant: 'destructive', title: 'Error', description });
     } finally {
