@@ -47,6 +47,7 @@ import { useEffect, useState } from "react";
 const adminNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/admissions", icon: FileText, label: "Admissions" },
+    { href: "/courses", icon: BookOpen, label: "Courses" },
     { href: "/attendance", icon: CheckSquare, label: "Attendance" },
     { href: "/obe", icon: Target, label: "OBE" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
