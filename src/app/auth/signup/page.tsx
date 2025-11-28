@@ -52,7 +52,6 @@ export default function SignupPage() {
     
     // Non-blocking write with detailed error handling
     setDoc(userRef, userData, { merge: true }).catch((error) => {
-        console.error("Error creating user document: ", error);
         const permissionError = new FirestorePermissionError({
             path: userRef.path,
             operation: 'create',
