@@ -13,15 +13,15 @@ import {z} from 'genkit';
 
 const PersonalizedNotificationInputSchema = z.object({
   userId: z.string().describe('The ID of the user to generate the notification for.'),
-  notificationType: z.string().describe('The type of notification (e.g., admission, attendance, OBE, block allocation).'),
+  notificationType: z.string().describe('The type of notification (e.g., admission, attendance, OBE, block allocation, Alert).'),
   userData: z.record(z.any()).describe('User data, including notification preferences and interaction history.'),
-  eventData: z.record(z.any()).describe('Event-specific data to include in the notification.'),
+  eventData: z.record(z.any()).describe('Event-specific data to include in the notification. For example, for an attendance alert, this could be { courseName: "CS101", attendanceRate: 72, threshold: 75 }'),
 });
 export type PersonalizedNotificationInput = z.infer<typeof PersonalizedNotificationInputSchema>;
 
 const PersonalizedNotificationOutputSchema = z.object({
-  title: z.string().describe('The title of the notification.'),
-  body: z.string().describe('The body of the notification, personalized for the user.'),
+  title: z.string().describe('A short, descriptive title for the notification.'),
+  message: z.string().describe('The full message body of the notification, personalized for the user.'),
   deliveryTime: z.string().describe('The optimal delivery time for the notification (ISO format).'),
   relevanceScore: z.number().describe('A score indicating the relevance of the notification to the user (0-1).'),
 });
@@ -31,26 +31,19 @@ const generatePersonalizedNotificationPrompt = ai.definePrompt({
   name: 'generatePersonalizedNotificationPrompt',
   input: {schema: PersonalizedNotificationInputSchema},
   output: {schema: PersonalizedNotificationOutputSchema},
-  prompt: `You are an AI assistant specialized in generating personalized notifications for a campus ERP system.
+  prompt: `You are an AI assistant specialized in generating notifications for a campus ERP system. Your goal is to be clear, concise, and helpful.
 
   Given the user data, notification type, and event data, generate a notification that is relevant and timely.
 
-  Consider the user's notification preferences and interaction history to personalize the notification content and determine the optimal delivery time.
+  Use the event data to construct a helpful message. For example, if the type is 'Alert' and the event data indicates low attendance, the message should clearly state the course and the attendance percentage.
 
   User ID: {{{userId}}}
   Notification Type: {{{notificationType}}}
   User Data: {{{userData}}}
   Event Data: {{{eventData}}}
 
-  Output the title, body, delivery time (in ISO format), and a relevance score (0-1) for the notification.
-
-  Ensure that the notification is concise, informative, and actionable.
-
-  Remember the primary color is Deep indigo (#3F51B5) to evoke trust, stability, and intellect associated with educational institutions.
-  Background color is Light gray (#F5F5F5), almost white, to ensure a clean and focused interface.
-  Accent color is Teal (#009688), used sparingly for CTAs and important interactive elements, adds a touch of modernity and energy.
-  Body and headline font is 'Inter' (sans-serif) for a modern, neutral, and readable text across all sections.
-`,
+  Output the title, a full message, delivery time (in ISO format), and a relevance score (0-1) for the notification.
+  `,
 });
 
 const generatePersonalizedNotificationFlow = ai.defineFlow(

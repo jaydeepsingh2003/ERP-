@@ -21,12 +21,13 @@ export type Attendance = {
 
 export type Notification = {
   id: string;
-  title: string;
-  description: string;
-  date: string;
+  to: string;
+  message: string;
   read: boolean;
-  type: 'Admissions' | 'Attendance' | 'OBE' | 'General';
+  createdAt: any; // Using `any` for Firebase ServerTimestamp
+  type: 'Admissions' | 'Attendance' | 'OBE' | 'General' | 'Alert';
 };
+
 
 export type AuditLog = {
   id: string;
