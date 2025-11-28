@@ -28,6 +28,7 @@ import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -36,7 +37,7 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
   rejected: 'destructive',
 };
 
-const fraudRiskVariant: { [key: string]: 'default' | 'destructive' } = {
+const fraudRiskVariant: { [key: string]: 'default' | 'destructive' | 'outline' } = {
     "Low": 'default',
     "Medium": 'outline',
     "High": 'destructive'
@@ -130,61 +131,63 @@ function ApplicationRow({ application }: { application: any }) {
             </TableRow>
 
             <Dialog open={!!selectedApp} onOpenChange={(isOpen) => !isOpen && setSelectedApp(null)}>
-                <DialogContent className="sm:max-w-xl">
+                <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Application Review: {userData?.displayName}</DialogTitle>
                     <DialogDescription>
                         AI-powered analysis for the application. Review and take action below.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid md:grid-cols-2 gap-4 py-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Applicant Details</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm space-y-2">
-                            <p><strong>Course:</strong> {selectedApp?.formData.program}</p>
-                            <p><strong>Email:</strong> {userData?.email}</p>
-                            <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
-                            <p><strong>Statement:</strong> "{selectedApp?.formData.statement}"</p>
-                        </CardContent>
-                    </Card>
+                <ScrollArea className="max-h-[60vh] pr-6">
+                    <div className="grid md:grid-cols-2 gap-4 py-4">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-base">Applicant Details</CardTitle>
+                            </CardHeader>
+                            <CardContent className="text-sm space-y-2">
+                                <p><strong>Course:</strong> {selectedApp?.formData.program}</p>
+                                <p><strong>Email:</strong> {userData?.email}</p>
+                                <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
+                                <p><strong>Statement:</strong> "{selectedApp?.formData.statement}"</p>
+                            </CardContent>
+                        </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary" /> AI Analysis</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            {isLoading && <div className="flex items-center justify-center p-8"><Loader className="animate-spin" /></div>}
-                            {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-                            {aiReview && (
-                                <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between items-center">
-                                        <span className="font-semibold">Overall Score:</span>
-                                        <Badge className="text-base">{aiReview.overallScore}/100</Badge>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary" /> AI Analysis</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {isLoading && <div className="flex items-center justify-center p-8"><Loader className="animate-spin" /></div>}
+                                {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                                {aiReview && (
+                                    <div className="space-y-3 text-sm">
+                                        <div className="flex justify-between items-center">
+                                            <span className="font-semibold">Overall Score:</span>
+                                            <Badge className="text-base">{aiReview.overallScore}/100</Badge>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-1">Strengths</h4>
+                                            <p className="text-xs text-muted-foreground">{aiReview.strengths}</p>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-1">Weaknesses</h4>
+                                            <p className="text-xs text-muted-foreground">{aiReview.weaknesses}</p>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-1">Anomalies</h4>
+                                            <p className="text-xs text-muted-foreground">{aiReview.anomalies}</p>
+                                        </div>
+                                         <div>
+                                            <h4 className="font-semibold mb-1">Fraud Risk</h4>
+                                            <Badge variant={fraudRiskVariant[aiReview.fraudRisk as keyof typeof fraudRiskVariant] || 'default'}>{aiReview.fraudRisk}</Badge>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-1">Strengths</h4>
-                                        <p className="text-xs text-muted-foreground">{aiReview.strengths}</p>
-                                    </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-1">Weaknesses</h4>
-                                        <p className="text-xs text-muted-foreground">{aiReview.weaknesses}</p>
-                                    </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-1">Anomalies</h4>
-                                        <p className="text-xs text-muted-foreground">{aiReview.anomalies}</p>
-                                    </div>
-                                     <div>
-                                        <h4 className="font-semibold mb-1">Fraud Risk</h4>
-                                        <Badge variant={fraudRiskVariant[aiReview.fraudRisk] || 'default'}>{aiReview.fraudRisk}</Badge>
-                                    </div>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
-                <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between w-full">
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </ScrollArea>
+                <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between w-full pt-4">
                      <Button variant="outline" onClick={() => setSelectedApp(null)} disabled={isUpdating}>Close</Button>
                      <div className="flex justify-end gap-2">
                          <Button variant="secondary" onClick={() => handleUpdateStatus('in_review')} disabled={isUpdating}><FilePenLine className="mr-2 h-4 w-4"/> In Review</Button>
