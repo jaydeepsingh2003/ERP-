@@ -1,12 +1,225 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowRight, BookOpen, CheckSquare, LayoutGrid, Users, GraduationCap } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { useForm, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Loader, ArrowRight, BookOpen, CheckSquare, LayoutGrid, Users, GraduationCap } from 'lucide-react';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Logo } from '@/components/logo';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+
+const applicationSchema = z.object({
+  program: z.string().min(1, 'Program is required'),
+  statement: z.string().min(50, 'Personal statement must be at least 50 characters'),
+  previousEducation: z.string().min(1, 'Previous education is required'),
+  dateOfBirth: z.string().min(1, 'Date of birth is required'),
+  tenthMarksCard: z.any().optional(),
+  puMarksCard: z.any().optional(),
+});
+
+type ApplicationFormValues = z.infer<typeof applicationSchema>;
+
+function AdmissionForm() {
+  const { firestore, user } = useFirebase();
+  const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const form = useForm<ApplicationFormValues>({
+    resolver: zodResolver(applicationSchema),
+    defaultValues: {
+      program: '',
+      statement: '',
+      previousEducation: '',
+      dateOfBirth: '',
+    },
+  });
+
+  const onSubmit: SubmitHandler<ApplicationFormValues> = async (data) => {
+    if (!firestore || !user) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "You must be logged in to apply.",
+      });
+      return;
+    }
+    setIsSubmitting(true);
+    
+    const { tenthMarksCard, puMarksCard, ...formData } = data;
+    
+    const applicationData = {
+      studentRef: user.uid,
+      status: 'submitted',
+      formData: formData,
+      documents: {}, 
+      submittedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+        const applicationsRef = collection(firestore, 'applications');
+        addDoc(applicationsRef, applicationData).catch((error) => {
+            const permissionError = new FirestorePermissionError({
+                path: applicationsRef.path,
+                operation: 'create',
+                requestResourceData: applicationData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+
+      toast({
+        title: "Application Submitted!",
+        description: "Your application has been received. We will review it shortly.",
+      });
+      form.reset();
+    } catch (error) {
+      console.error("Error submitting application:", error);
+      toast({
+        variant: "destructive",
+        title: "Submission Failed",
+        description: "There was an error submitting your application. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Admission Application Form</CardTitle>
+        <CardDescription>Please fill out the form below to apply for a program.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="program"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Program of Interest</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a program" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="bscs">B.Sc. Computer Science</SelectItem>
+                      <SelectItem value="bba">B.B.A.</SelectItem>
+                      <SelectItem value="arts">B.A. in Arts & Humanities</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="dateOfBirth"
+              render={({ field }) => (
+                  <FormItem>
+                      <FormLabel>Date of Birth</FormLabel>
+                      <FormControl>
+                          <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                  </FormItem>
+              )}
+             />
+
+            <FormField
+              control={form.control}
+              name="previousEducation"
+              render={({ field }) => (
+                  <FormItem>
+                      <FormLabel>Previous Education</FormLabel>
+                      <FormControl>
+                          <Input placeholder="e.g., Anytown High School" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                  </FormItem>
+              )}
+             />
+            
+            <FormField
+              control={form.control}
+              name="statement"
+              render={({ field }) => (
+                  <FormItem>
+                      <FormLabel>Personal Statement</FormLabel>
+                      <FormControl>
+                          <Textarea
+                              placeholder="Tell us about yourself and why you want to join this program..."
+                              className="min-h-32"
+                              {...field}
+                              />
+                      </FormControl>
+                       <FormDescription>
+                          Minimum 50 characters.
+                      </FormDescription>
+                      <FormMessage />
+                  </FormItem>
+              )}
+             />
+            
+              <FormField
+                  control={form.control}
+                  name="tenthMarksCard"
+                  render={({ field }) => (
+                      <FormItem>
+                          <FormLabel>10th Marks Card</FormLabel>
+                          <FormControl>
+                              <Input type="file" {...form.register('tenthMarksCard')} />
+                          </FormControl>
+                           <FormDescription>
+                              Please upload a PDF or image of your 10th grade marks card.
+                          </FormDescription>
+                          <FormMessage />
+                      </FormItem>
+                  )}
+              />
+
+              <FormField
+                  control={form.control}
+                  name="puMarksCard"
+                  render={({ field }) => (
+                      <FormItem>
+                          <FormLabel>PU Marks Card</FormLabel>
+                          <FormControl>
+                              <Input type="file" {...form.register('puMarksCard')} />
+                          </FormControl>
+                           <FormDescription>
+                              Please upload a PDF or image of your Pre-University marks card.
+                          </FormDescription>
+                          <FormMessage />
+                      </FormItem>
+                  )}
+              />
+
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Submitting...</> : 'Submit Application'}
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}
+
 
 const heroImage = PlaceHolderImages.find(img => img.id === 'landing-hero');
 
@@ -69,6 +282,8 @@ const roleCards = [
 ]
 
 export default function LandingPage() {
+  const { user } = useFirebase();
+
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
@@ -79,6 +294,9 @@ export default function LandingPage() {
           </Button>
           <Button variant="ghost" asChild>
             <Link href="#roles">Roles</Link>
+          </Button>
+           <Button variant="ghost" asChild>
+            <Link href="#apply">Apply Now</Link>
           </Button>
           <Button asChild>
             <Link href="/auth/login">Login <ArrowRight className="ml-2 h-4 w-4" /></Link>
@@ -112,7 +330,7 @@ export default function LandingPage() {
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
                     <Button size="lg" asChild>
-                        <Link href="/auth/signup">Apply Now <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                        <Link href="/auth/signup">Get Started</Link>
                     </Button>
                     <Button size="lg" variant="outline" asChild>
                         <Link href="#features">Learn More</Link>
@@ -121,8 +339,32 @@ export default function LandingPage() {
             </div>
         </section>
 
+        {/* Apply Now Section */}
+        <section id="apply" className="py-16 md:py-24 bg-background">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl md:text-4xl font-bold">Apply for Admission</h2>
+              <p className="mt-4 max-w-xl mx-auto text-muted-foreground">
+                Start your journey with us. Fill out the application form below.
+              </p>
+            </div>
+            <div className="max-w-2xl mx-auto">
+              { user ? <AdmissionForm /> : (
+                <Card className="text-center p-8">
+                    <CardTitle>Please Login or Sign Up</CardTitle>
+                    <CardDescription className="mt-2">You need to be logged in to apply for admission.</CardDescription>
+                    <div className="mt-6 flex justify-center gap-4">
+                        <Button asChild><Link href="/auth/login">Login</Link></Button>
+                        <Button asChild variant="outline"><Link href="/auth/signup">Sign Up</Link></Button>
+                    </div>
+                </Card>
+              )}
+            </div>
+          </div>
+        </section>
+
         {/* Roles Section */}
-        <section id="roles" className="py-16 md:py-24 bg-background">
+        <section id="roles" className="py-16 md:py-24 bg-card">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                  <div className="text-center mb-12">
                     <h2 className="text-3xl md:text-4xl font-bold">One Platform, Multiple Roles</h2>
@@ -156,7 +398,7 @@ export default function LandingPage() {
         </section>
 
         {/* Features Section */}
-        <section id="features" className="py-16 md:py-24 bg-card">
+        <section id="features" className="py-16 md:py-24 bg-background">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-12">
               <h2 className="text-3xl md:text-4xl font-bold">AI-Powered Features</h2>
@@ -182,7 +424,7 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-background border-t">
+      <footer className="bg-card border-t">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center">
           <Logo />
           <p className="text-sm text-muted-foreground mt-4 sm:mt-0">

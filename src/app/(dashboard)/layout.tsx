@@ -59,7 +59,6 @@ const studentNavItems = [
     { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/student/courses", icon: BookOpen, label: "My Courses" },
     { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
-    { href: "/student/apply", icon: ClipboardPenLine, label: "Apply for Admission" },
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
