@@ -21,12 +21,13 @@ import {
 } from '@/components/ui/dialog';
 import { Application } from '@/lib/types';
 import { reviewApplication, ReviewApplicationOutput } from '@/ai/flows/ai-application-review';
-import { Loader, Sparkles } from 'lucide-react';
+import { Loader, Sparkles, ThumbsUp, ThumbsDown, FilePenLine } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -35,12 +36,20 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
   rejected: 'destructive',
 };
 
+const fraudRiskVariant: { [key: string]: 'default' | 'destructive' } = {
+    "Low": 'default',
+    "Medium": 'outline',
+    "High": 'destructive'
+};
+
 
 function ApplicationRow({ application }: { application: any }) {
     const { firestore } = useFirebase();
+    const { toast } = useToast();
     const [selectedApp, setSelectedApp] = React.useState<any | null>(null);
     const [aiReview, setAiReview] = React.useState<ReviewApplicationOutput | null>(null);
     const [isLoading, setIsLoading] = React.useState(false);
+    const [isUpdating, setIsUpdating] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 
     const userDocRef = useMemoFirebase(() => {
@@ -72,6 +81,34 @@ function ApplicationRow({ application }: { application: any }) {
         }
     };
 
+    const handleUpdateStatus = async (status: 'approved' | 'rejected' | 'in_review') => {
+        if (!selectedApp) return;
+
+        setIsUpdating(true);
+        try {
+            const appRef = doc(firestore, 'applications', selectedApp.id);
+            await updateDoc(appRef, {
+                status: status,
+                updatedAt: serverTimestamp(),
+            });
+            toast({
+                title: 'Status Updated',
+                description: `Application has been ${status}.`,
+            });
+            setSelectedApp(null); // Close dialog on success
+        } catch (error) {
+            console.error("Error updating status:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Update Failed',
+                description: 'Could not update the application status.',
+            });
+        } finally {
+            setIsUpdating(false);
+        }
+    }
+
+
     return (
         <>
             <TableRow>
@@ -93,24 +130,24 @@ function ApplicationRow({ application }: { application: any }) {
             </TableRow>
 
             <Dialog open={!!selectedApp} onOpenChange={(isOpen) => !isOpen && setSelectedApp(null)}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>Application Review: {userData?.displayName}</DialogTitle>
                     <DialogDescription>
-                    AI-powered analysis and scoring for the student application.
+                        AI-powered analysis for the application. Review and take action below.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
+                <div className="grid md:grid-cols-2 gap-4 py-4">
                     <Card>
-                    <CardHeader>
-                        <CardTitle className="text-base">Applicant Details</CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-sm space-y-2">
-                        <p><strong>Course:</strong> {selectedApp?.formData.program}</p>
-                        <p><strong>Email:</strong> {userData?.email}</p>
-                        <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
-                        <p><strong>Personal Statement:</strong> "{selectedApp?.formData.statement}"</p>
-                    </CardContent>
+                        <CardHeader>
+                            <CardTitle className="text-base">Applicant Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-sm space-y-2">
+                            <p><strong>Course:</strong> {selectedApp?.formData.program}</p>
+                            <p><strong>Email:</strong> {userData?.email}</p>
+                            <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
+                            <p><strong>Statement:</strong> "{selectedApp?.formData.statement}"</p>
+                        </CardContent>
                     </Card>
 
                     <Card>
@@ -121,36 +158,39 @@ function ApplicationRow({ application }: { application: any }) {
                             {isLoading && <div className="flex items-center justify-center p-8"><Loader className="animate-spin" /></div>}
                             {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
                             {aiReview && (
-                                <div className="space-y-4 text-sm">
+                                <div className="space-y-3 text-sm">
                                     <div className="flex justify-between items-center">
                                         <span className="font-semibold">Overall Score:</span>
-                                        <Badge variant="default" className="text-lg">{aiReview.overallScore}/100</Badge>
+                                        <Badge className="text-base">{aiReview.overallScore}/100</Badge>
                                     </div>
                                     <div>
                                         <h4 className="font-semibold mb-1">Strengths</h4>
-                                        <p className="text-muted-foreground">{aiReview.strengths}</p>
+                                        <p className="text-xs text-muted-foreground">{aiReview.strengths}</p>
                                     </div>
                                     <div>
                                         <h4 className="font-semibold mb-1">Weaknesses</h4>
-                                        <p className="text-muted-foreground">{aiReview.weaknesses}</p>
+                                        <p className="text-xs text-muted-foreground">{aiReview.weaknesses}</p>
                                     </div>
                                     <div>
-                                        <h4 className="font-semibold mb-1">Anomalies Detected</h4>
-                                        <p className="text-muted-foreground">{aiReview.anomalies}</p>
+                                        <h4 className="font-semibold mb-1">Anomalies</h4>
+                                        <p className="text-xs text-muted-foreground">{aiReview.anomalies}</p>
                                     </div>
-                                    <div>
-                                        <h4 className="font-semibold mb-1">Fraud Risk Assessment</h4>
-                                        <p className="text-muted-foreground">{aiReview.fraudRisk}</p>
+                                     <div>
+                                        <h4 className="font-semibold mb-1">Fraud Risk</h4>
+                                        <Badge variant={fraudRiskVariant[aiReview.fraudRisk] || 'default'}>{aiReview.fraudRisk}</Badge>
                                     </div>
                                 </div>
                             )}
                         </CardContent>
                     </Card>
-
                 </div>
-                <DialogFooter>
-                    <Button variant="secondary" onClick={() => setSelectedApp(null)}>Close</Button>
-                    <Button>Approve</Button>
+                <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between w-full">
+                     <Button variant="outline" onClick={() => setSelectedApp(null)} disabled={isUpdating}>Close</Button>
+                     <div className="flex justify-end gap-2">
+                         <Button variant="secondary" onClick={() => handleUpdateStatus('in_review')} disabled={isUpdating}><FilePenLine className="mr-2 h-4 w-4"/> In Review</Button>
+                         <Button variant="destructive" onClick={() => handleUpdateStatus('rejected')} disabled={isUpdating}><ThumbsDown className="mr-2 h-4 w-4"/> Reject</Button>
+                         <Button onClick={() => handleUpdateStatus('approved')} disabled={isUpdating}><ThumbsUp className="mr-2 h-4 w-4"/> Approve</Button>
+                     </div>
                 </DialogFooter>
                 </DialogContent>
             </Dialog>
