@@ -60,6 +60,12 @@ const studentNavItems = [
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
+const facultyNavItems = [
+    { href: "/faculty/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+    { href: "/faculty/courses", icon: BookOpen, label: "My Courses" },
+    { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
+];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { user, isUserLoading } = useUser();
@@ -85,6 +91,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         if (userData) {
             if (userData.role === 'student') {
                 setNavItems(studentNavItems);
+            } else if (userData.role === 'faculty') {
+                setNavItems(facultyNavItems);
             } else {
                 setNavItems(adminNavItems);
             }

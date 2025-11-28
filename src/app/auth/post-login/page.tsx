@@ -30,6 +30,8 @@ export default function PostLoginPage() {
 
     if (userData?.role === 'student') {
        router.push('/student/dashboard');
+    } else if (userData?.role === 'faculty') {
+      router.push('/faculty/dashboard');
     } else {
        router.push('/dashboard');
     }
