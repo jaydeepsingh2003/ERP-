@@ -59,6 +59,7 @@ const studentNavItems = [
     { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/student/courses", icon: BookOpen, label: "My Courses" },
     { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
+    { href: "/student/obe", icon: Target, label: "OBE" },
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
@@ -95,8 +96,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 setNavItems(studentNavItems);
             } else if (userData.role === 'faculty') {
                 setNavItems(facultyNavItems);
-            } else {
+            } else if (userData.role === 'super') {
                 setNavItems(adminNavItems);
+            } else {
+               // Default fallback for any other roles or if role is not set
+               setNavItems(adminNavItems);
             }
         }
     }, [userData]);
