@@ -134,7 +134,7 @@ export default function AttendanceAnomalyPage() {
                     <Card>
                         <CardContent className="pt-6">
                             <p className="text-sm font-semibold">Anomaly Status: <span className={anomalyResult.isAnomalous ? 'text-destructive font-bold' : 'text-green-600 font-bold'}>{anomalyResult.isAnomalous ? 'Anomaly Detected' : 'No Anomalies Found'}</span></p>
-                            <p className="text-sm font-semibold mt-2">Anomaly Score: <Badge variant={anomalyResult.anomalyScore > 0.5 ? 'destructive' : 'default'}>{(anomalyResult.anomalyScore * 100).toFixed(0)}</Badge></p>
+                            <div className="text-sm font-semibold mt-2">Anomaly Score: <Badge variant={anomalyResult.anomalyScore > 0.5 ? 'destructive' : 'default'}>{(anomalyResult.anomalyScore * 100).toFixed(0)}</Badge></div>
                         </CardContent>
                     </Card>
                     <Card>
