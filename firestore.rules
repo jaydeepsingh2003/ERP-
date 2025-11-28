@@ -216,5 +216,19 @@ service cloud.firestore {
       allow create, update: if isOwner(request.resource.data.facultyRef) && hasRole('faculty');
       allow delete: if false; // Sessions should be archived, not deleted
     }
+
+    /**
+     * @description   Manages Outcome-Based Education (OBE) reports.
+     * @path          /obe/{obeReportId}
+     * @allow         Faculty and admins can manage OBE reports.
+     * @deny          Students trying to access OBE reports.
+     * @principle     Role-based access control for educational data.
+     */
+    match /obe/{obeReportId} {
+      allow get: if hasRole('faculty') || isAdmin();
+      allow list: if hasRole('faculty') || isAdmin();
+      allow create, update, delete: if hasRole('faculty') || isAdmin();
+    }
   }
 }
+    
