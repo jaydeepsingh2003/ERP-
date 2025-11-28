@@ -60,6 +60,7 @@ const studentNavItems = [
     { href: "/student/courses", icon: BookOpen, label: "My Courses" },
     { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
     { href: "/student/obe", icon: Target, label: "OBE" },
+    { href: "/student/block-allocation", icon: CalendarCog, label: "My Schedule" },
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
