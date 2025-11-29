@@ -69,7 +69,7 @@ const blockSchema = z.object({
   type: z.enum(['regular', 'exam']),
   dateRange: z.object({
       from: z.date(),
-      to: z.date(),
+      to: z.date().optional(),
   }),
   slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })),
   status: z.enum(['draft', 'published', 'archived']),
@@ -137,7 +137,7 @@ function BlockFormFields({ control }: { control: any }) {
                     variant={"outline"}
                     className={cn(
                       "w-full pl-3 text-left font-normal",
-                      !field.value && "text-muted-foreground"
+                      !field.value?.from && "text-muted-foreground"
                     )}
                   >
                     {field.value?.from ? (
@@ -150,7 +150,7 @@ function BlockFormFields({ control }: { control: any }) {
                         format(field.value.from, "LLL dd, y")
                       )
                     ) : (
-                      <span>Pick a date</span>
+                      <span>Pick a date range</span>
                     )}
                     <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                   </Button>
@@ -215,6 +215,10 @@ function AddBlockDialog() {
         resolver: zodResolver(blockSchema),
         defaultValues: {
             type: "regular",
+            dateRange: {
+                from: new Date(),
+                to: undefined,
+            },
             slots: [],
             status: "draft",
         },
@@ -229,6 +233,7 @@ function AddBlockDialog() {
                 start: data.dateRange.from,
                 end: data.dateRange.to
             },
+            slots: data.slots.map(s => s.value),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         };
