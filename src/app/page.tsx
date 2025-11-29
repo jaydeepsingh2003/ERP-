@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { useFirebase, errorEmitter, FirestorePermissionError, useQuery, useMemoFirebase } from '@/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Loader, ArrowRight, BookOpen, CheckSquare, LayoutGrid, Users, GraduationCap } from 'lucide-react';
@@ -34,6 +34,9 @@ function AdmissionForm() {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const programsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'programs') : null, [firestore]);
+  const { data: programs, isLoading: isLoadingPrograms } = useQuery(programsQuery);
 
   const form = useForm<ApplicationFormValues>({
     resolver: zodResolver(applicationSchema),
@@ -110,16 +113,14 @@ function AdmissionForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Program of Interest</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingPrograms}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select a program" />
+                        <SelectValue placeholder={isLoadingPrograms ? "Loading..." : "Select a program"} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="bscs">B.Sc. Computer Science</SelectItem>
-                      <SelectItem value="bba">B.B.A.</SelectItem>
-                      <SelectItem value="arts">B.A. in Arts & Humanities</SelectItem>
+                      {programs?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <FormMessage />

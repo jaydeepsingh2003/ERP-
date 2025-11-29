@@ -35,7 +35,7 @@ import { Input } from '@/components/ui/input';
 import { Loader, PlusCircle, MoreHorizontal, Edit, Trash, X } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { useForm, SubmitHandler, useFieldArray } from 'react-hook-form';
+import { useForm, SubmitHandler, useFieldArray, Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
@@ -67,7 +67,12 @@ const courseSchema = z.object({
 
 type CourseFormValues = z.infer<typeof courseSchema>;
 
-function CourseFormFields({ control }: { control: any }) {
+interface Program {
+  id: string;
+  name: string;
+}
+
+function CourseFormFields({ control, programs, isLoadingPrograms }: { control: Control<CourseFormValues>, programs: Program[], isLoadingPrograms: boolean }) {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "clo",
@@ -107,16 +112,18 @@ function CourseFormFields({ control }: { control: any }) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Program</FormLabel>
-            <Select onValueChange={field.onChange} defaultValue={field.value}>
+            <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingPrograms}>
               <FormControl>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a program" />
+                  <SelectValue placeholder={isLoadingPrograms ? "Loading..." : "Select a program"} />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
-                <SelectItem value="B.B.A.">B.B.A.</SelectItem>
-                <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
+                {isLoadingPrograms ? <div className="p-4 text-center text-sm">Loading...</div> :
+                  programs.map((program) => (
+                    <SelectItem key={program.id} value={program.name}>{program.name}</SelectItem>
+                  ))
+                }
               </SelectContent>
             </Select>
             <FormMessage />
@@ -206,7 +213,7 @@ function CourseFormFields({ control }: { control: any }) {
 }
 
 
-function AddCourseDialog() {
+function AddCourseDialog({ programs, isLoadingPrograms }: { programs: Program[], isLoadingPrograms: boolean }) {
   const { firestore } = useFirebase();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
@@ -256,7 +263,7 @@ function AddCourseDialog() {
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <CourseFormFields control={form.control} />
+            <CourseFormFields control={form.control} programs={programs} isLoadingPrograms={isLoadingPrograms} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -271,7 +278,7 @@ function AddCourseDialog() {
 }
 
 
-function EditCourseDialog({ course }: { course: any }) {
+function EditCourseDialog({ course, programs, isLoadingPrograms }: { course: any, programs: Program[], isLoadingPrograms: boolean }) {
   const { firestore } = useFirebase();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
@@ -320,7 +327,7 @@ function EditCourseDialog({ course }: { course: any }) {
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-             <CourseFormFields control={form.control} />
+             <CourseFormFields control={form.control} programs={programs} isLoadingPrograms={isLoadingPrograms} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -393,7 +400,7 @@ function DeleteCourseDialog({ course }: { course: any }) {
 }
 
 
-function CourseRow({ course }: { course: any }) {
+function CourseRow({ course, programs, isLoadingPrograms }: { course: any, programs: Program[], isLoadingPrograms: boolean }) {
     return (
         <TableRow>
             <TableCell className="font-medium">{course.code}</TableCell>
@@ -412,7 +419,7 @@ function CourseRow({ course }: { course: any }) {
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <EditCourseDialog course={course} />
+                        <EditCourseDialog course={course} programs={programs} isLoadingPrograms={isLoadingPrograms} />
                         <DeleteCourseDialog course={course} />
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -428,14 +435,22 @@ export default function CoursesPage() {
     if (!firestore) return null;
     return collection(firestore, 'courses');
   }, [firestore]);
-
   const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+
+  const programsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'programs');
+  }, [firestore]);
+  const { data: programsData, isLoading: isLoadingPrograms } = useQuery<Program>(programsQuery);
+
+  const programs = programsData || [];
+
 
   return (
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Course Management</h1>
-        <AddCourseDialog />
+        <AddCourseDialog programs={programs} isLoadingPrograms={isLoadingPrograms} />
       </div>
       <Card>
         <CardHeader>
@@ -471,7 +486,7 @@ export default function CoursesPage() {
                 </TableRow>
               ) : (
                 courses.map((course) => (
-                  <CourseRow key={course.id} course={course} />
+                  <CourseRow key={course.id} course={course} programs={programs} isLoadingPrograms={isLoadingPrograms}/>
                 ))
               )}
             </TableBody>
