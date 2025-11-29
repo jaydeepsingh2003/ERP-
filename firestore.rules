@@ -210,7 +210,7 @@ service cloud.firestore {
     match /attendance/{sessionId} {
       // READ: Allowed if user is admin, the session's faculty, or a student in the session
       allow get: if isAdmin() || isOwner(resource.data.facultyRef) || request.auth.uid in resource.data.present;
-      allow list: if isAdmin() || hasRole('faculty');
+      allow list: if isAdmin() || hasRole('faculty') || hasRole('student');
 
       // WRITE: Allowed only for the faculty member responsible for the session
       allow create, update: if isOwner(request.resource.data.facultyRef) && hasRole('faculty');
@@ -240,7 +240,8 @@ service cloud.firestore {
     match /blocks/{blockId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin(); // Admins can fully update, including publishing
     }
 
     /**
@@ -338,3 +339,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

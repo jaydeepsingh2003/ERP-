@@ -11,9 +11,10 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Sparkles, PlusCircle, MoreHorizontal, Edit, Trash, X, ShieldAlert } from 'lucide-react';
+import { Loader, Sparkles, PlusCircle, MoreHorizontal, Edit, Trash, X, ShieldAlert, Send } from 'lucide-react';
 import { adjustSchedule, AdjustScheduleOutput } from '@/ai/flows/ai-dynamic-schedule-adjustment';
 import { detectScheduleConflicts, DetectScheduleConflictsOutput } from '@/ai/flows/ai-schedule-conflict-detection';
+import { generatePersonalizedNotification } from '@/ai/flows/ai-personalized-notifications';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -36,8 +37,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError, useUser } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, where } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useForm, useFieldArray, SubmitHandler, Control } from 'react-hook-form';
@@ -87,6 +88,7 @@ interface Course {
     id: string;
     code: string;
     name: string;
+    program: string;
 }
 interface Room {
     id: string;
@@ -499,6 +501,111 @@ function DeleteBlockDialog({ block }: { block: any }) {
     )
 }
 
+function PublishBlockDialog({ block, courses }: { block: any, courses: Course[] }) {
+    const { firestore, user } = useFirebase();
+    const { toast } = useToast();
+    const [isPublishing, setIsPublishing] = React.useState(false);
+
+    const handlePublish = async () => {
+        if (!firestore || !user) return;
+        setIsPublishing(true);
+        const blockRef = doc(firestore, 'blocks', block.id);
+
+        const updateData = {
+            status: 'published',
+            publishedAt: serverTimestamp(),
+            publishedBy: user.uid,
+        };
+
+        try {
+            await updateDoc(blockRef, updateData);
+
+            // Find courses in this block
+            const assignedCourseIds = Object.keys(block.roomAssignments || {});
+            const assignedCourses = courses.filter(c => assignedCourseIds.includes(c.id));
+
+            // Find all students in the programs of the assigned courses
+            const programNames = [...new Set(assignedCourses.map(c => c.program))];
+            if (programNames.length > 0) {
+                 const studentsQuery = query(collection(firestore, 'students'), where('program', 'in', programNames));
+                 const studentsSnapshot = await getDocs(studentsQuery);
+                 const studentUserIds = studentsSnapshot.docs.map(d => d.data().userId);
+                
+                // Send notification to each student
+                for (const studentId of studentUserIds) {
+                    const notifPayload = {
+                        userId: studentId,
+                        notificationType: 'Alert',
+                        userData: { preferences: 'push' }, // Example user data
+                        eventData: {
+                            blockType: block.type,
+                            startDate: format(block.dateRange.start.toDate(), 'PPP'),
+                        },
+                    };
+
+                    const notification = await generatePersonalizedNotification(notifPayload);
+                    
+                    const notificationsRef = collection(firestore, 'notifications');
+                    const notificationData = {
+                        to: studentId,
+                        type: 'Alert',
+                        message: notification.message,
+                        read: false,
+                        createdAt: serverTimestamp(),
+                    };
+                    addDoc(notificationsRef, notificationData).catch((e) => {
+                         console.error("Failed to send notification for student:", studentId, e);
+                         const permissionError = new FirestorePermissionError({
+                            path: notificationsRef.path,
+                            operation: 'create',
+                            requestResourceData: notificationData,
+                        });
+                        errorEmitter.emit('permission-error', permissionError);
+                    });
+                }
+            }
+
+
+            toast({ title: 'Block Published', description: 'The schedule is now live and notifications have been sent.' });
+
+        } catch (e) {
+            console.error("Publishing error: ", e);
+            const permissionError = new FirestorePermissionError({
+                path: blockRef.path,
+                operation: 'update',
+                requestResourceData: updateData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        } finally {
+            setIsPublishing(false);
+        }
+    }
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                    <Send className="mr-2 h-4 w-4" /> Publish
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                 <AlertDialogHeader>
+                    <AlertDialogTitle>Publish Schedule?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will make the block visible to students and faculty, and send out notifications. This action cannot be easily undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handlePublish} disabled={isPublishing}>
+                        {isPublishing ? 'Publishing...' : 'Yes, Publish'}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], rooms: Room[] }) {
     return (
         <TableRow>
@@ -525,6 +632,7 @@ function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], ro
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <EditBlockDialog block={block} courses={courses} rooms={rooms} />
+                        {block.status === 'draft' && <PublishBlockDialog block={block} courses={courses} />}
                         <DropdownMenuSeparator />
                         <DeleteBlockDialog block={block} />
                     </DropdownMenuContent>
@@ -584,10 +692,10 @@ export default function BlockAllocationPage() {
     const { data: blocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
     
     const coursesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]);
-    const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+    const { data: courses, isLoading: isLoadingCourses } = useQuery<Course>(coursesQuery);
 
     const roomsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rooms') : null, [firestore]);
-    const { data: rooms, isLoading: isLoadingRooms } = useQuery(roomsQuery);
+    const { data: rooms, isLoading: isLoadingRooms } = useQuery<Room>(roomsQuery);
     
     const { regularBlocks, examBlocks } = React.useMemo(() => {
         const regular = blocks?.filter(b => b.type === 'regular') || [];
@@ -771,3 +879,5 @@ export default function BlockAllocationPage() {
     </>
   );
 }
+
+    
