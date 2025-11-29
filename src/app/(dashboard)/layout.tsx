@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   ClipboardCheck,
   SearchCode,
+  Building,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ const adminNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/admissions", icon: FileText, label: "Admissions" },
     { href: "/courses", icon: BookOpen, label: "Courses" },
+    { href: "/rooms", icon: Building, label: "Rooms" },
     { href: "/students/enrollments", icon: Users, label: "Student Enrollments" },
     { href: "/attendance", icon: CheckSquare, label: "Attendance Analytics" },
     { href: "/attendance/anomaly-detection", icon: ShieldAlert, label: "Anomaly Detection" },
@@ -234,3 +236,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
     )
 }
+
+    
