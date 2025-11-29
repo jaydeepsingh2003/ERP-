@@ -1,13 +1,183 @@
 'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Bell, Check, Clock, AlertTriangle } from 'lucide-react';
+import { Bell, Check, Clock, AlertTriangle, PlusCircle } from 'lucide-react';
 import type { Notification } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
-import { collection, orderBy, query } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { collection, orderBy, query, addDoc, serverTimestamp } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { Loader } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { ComboBox } from '@/components/ui/combobox';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import * as React from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { generatePersonalizedNotification } from '@/ai/flows/ai-personalized-notifications';
+
+
+const notificationSchema = z.object({
+  userId: z.string().min(1, 'Please select a user.'),
+  type: z.enum(['General', 'Alert', 'Admissions', 'Attendance', 'OBE']),
+  message: z.string().min(10, 'Message must be at least 10 characters long.'),
+});
+
+type NotificationFormValues = z.infer<typeof notificationSchema>;
+
+function CreateNotificationDialog({ users, isLoadingUsers }: { users: any[], isLoadingUsers: boolean }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    
+    const form = useForm<NotificationFormValues>({
+        resolver: zodResolver(notificationSchema),
+        defaultValues: {
+            userId: '',
+            type: 'General',
+            message: '',
+        },
+    });
+
+    const userOptions = users.map(u => ({ value: u.uid, label: `${u.displayName} (${u.email})` }));
+
+    const onSubmit = async (data: NotificationFormValues) => {
+        if (!firestore) return;
+        const targetUser = users.find(u => u.uid === data.userId);
+
+        try {
+             const notifPayload = {
+                userId: data.userId,
+                notificationType: data.type,
+                userData: { preferences: 'push', name: targetUser?.displayName }, 
+                eventData: {
+                    message: data.message,
+                },
+            };
+
+            const personalizedNotif = await generatePersonalizedNotification(notifPayload);
+
+            const notificationsRef = collection(firestore, 'notifications');
+            const notificationData = {
+                to: data.userId,
+                type: data.type,
+                message: personalizedNotif.message, // Use AI-generated message
+                read: false,
+                createdAt: serverTimestamp(),
+            };
+            
+            await addDoc(notificationsRef, notificationData);
+
+            toast({ title: 'Notification Sent', description: 'The notification has been sent to the user.' });
+            form.reset();
+            setOpen(false);
+
+        } catch (error) {
+            console.error('Failed to send notification', error);
+            const permissionError = new FirestorePermissionError({
+                path: 'notifications',
+                operation: 'create',
+                requestResourceData: data,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button><PlusCircle className="mr-2 h-4 w-4"/> Create Notification</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create New Notification</DialogTitle>
+                    <DialogDescription>Compose and send a notification to a specific user.</DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                         <FormField
+                            control={form.control}
+                            name="userId"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Recipient</FormLabel>
+                                    <FormControl>
+                                        <ComboBox
+                                            options={userOptions}
+                                            value={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select a user..."
+                                            searchPlaceholder="Search users..."
+                                            noResultsText="No users found."
+                                            disabled={isLoadingUsers}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="type"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Notification Type</FormLabel>
+                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a type" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="General">General</SelectItem>
+                                            <SelectItem value="Alert">Alert</SelectItem>
+                                            <SelectItem value="Admissions">Admissions</SelectItem>
+                                            <SelectItem value="Attendance">Attendance</SelectItem>
+                                            <SelectItem value="OBE">OBE</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="message"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Message</FormLabel>
+                                    <FormControl>
+                                        <Textarea {...field} placeholder="Enter the core message for the notification..."/>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <DialogFooter>
+                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                             <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Sending...' : 'Send Notification'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 
 const typeIcon: { [key: string]: React.ElementType } = {
@@ -35,23 +205,28 @@ export default function NotificationsPage() {
   }, [firestore]);
 
   const { data: notifications, isLoading } = useQuery<Notification>(notificationsQuery);
+  
+  const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const { data: users, isLoading: isLoadingUsers } = useQuery(usersQuery);
+
 
   return (
     <>
-      <div className="flex items-center">
+      <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Notifications</h1>
+        <CreateNotificationDialog users={users || []} isLoadingUsers={isLoadingUsers} />
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Your Updates</CardTitle>
-          <CardDescription>Recent notifications and system alerts.</CardDescription>
+          <CardTitle>Notifications Feed</CardTitle>
+          <CardDescription>A live feed of all system and manually sent notifications.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             {isLoading ? (
                 <div className="flex items-center justify-center p-8"><Loader className="animate-spin" /></div>
             ) : !notifications || notifications.length === 0 ? (
-                <div className="text-center text-muted-foreground p-8">You have no new notifications.</div>
+                <div className="text-center text-muted-foreground p-8">No notifications found.</div>
             ) : (
                 notifications.map((notification) => {
                 const Icon = typeIcon[notification.type] || Bell;
@@ -72,6 +247,7 @@ export default function NotificationsPage() {
                         <Clock className="mr-1 h-3 w-3" />
                         {notification.createdAt?.toDate ? formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true }) : 'just now'}
                         <Badge variant="outline" className="ml-2">{notification.type}</Badge>
+                        <span className="ml-2 font-mono text-xs">To: {notification.to.substring(0, 8)}...</span>
                         </div>
                     </div>
                     {!notification.read && <div className="h-2 w-2 rounded-full bg-primary mt-1.5" title="Unread"></div>}
