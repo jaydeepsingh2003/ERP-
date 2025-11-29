@@ -231,7 +231,7 @@ function AddBlockDialog() {
             ...data,
             dateRange: {
                 start: data.dateRange.from,
-                end: data.dateRange.to
+                end: data.dateRange.to || data.dateRange.from, // Ensure 'end' is not undefined
             },
             slots: data.slots.map(s => s.value),
             createdAt: serverTimestamp(),
@@ -290,7 +290,7 @@ function EditBlockDialog({ block }: { block: any }) {
             ...block,
             dateRange: {
                 from: block.dateRange.start.toDate(),
-                to: block.dateRange.end.toDate(),
+                to: block.dateRange.end ? block.dateRange.end.toDate() : block.dateRange.start.toDate(),
             },
             slots: block.slots.map((s: string) => ({ value: s })),
         },
@@ -304,7 +304,7 @@ function EditBlockDialog({ block }: { block: any }) {
             ...data,
             dateRange: {
                 start: data.dateRange.from,
-                end: data.dateRange.to
+                end: data.dateRange.to || data.dateRange.from,
             },
             slots: data.slots.map(s => s.value), // Convert back to array of strings
             updatedAt: serverTimestamp(),
@@ -575,3 +575,5 @@ export default function BlockAllocationPage() {
     </>
   );
 }
+
+    
