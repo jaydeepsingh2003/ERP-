@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError, useUser } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, where } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, where, query } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useForm, useFieldArray, SubmitHandler, Control } from 'react-hook-form';
@@ -74,7 +74,7 @@ const blockSchema = z.object({
       from: z.date(),
       to: z.date().optional(),
   }),
-  slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })),
+  slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })).min(1, "At least one slot is required."),
   status: z.enum(['draft', 'published', 'archived']),
   roomAssignments: z.array(z.object({
     courseId: z.string().min(1, 'Please select a course'),
@@ -289,7 +289,7 @@ function BlockFormFields({ control, courses, rooms }: { control: any, courses: C
 }
 
 function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }) {
-    const { firestore } = useFirebase();
+    const { firestore, user } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = React.useState(false);
     
@@ -301,14 +301,14 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
                 from: new Date(),
                 to: undefined,
             },
-            slots: [],
+            slots: [{value: '09:00-10:00'}],
             status: "draft",
             roomAssignments: [],
         },
     });
 
     const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
-        if (!firestore) return;
+        if (!firestore || !user) return;
 
         const assignments = data.roomAssignments?.reduce((acc, { courseId, roomId }) => {
             if (courseId && roomId) {
@@ -326,6 +326,7 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
             },
             slots: data.slots.map(s => s.value),
             roomAssignments: assignments,
+            createdBy: user.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         };
@@ -549,7 +550,7 @@ function PublishBlockDialog({ block, courses }: { block: any, courses: Course[] 
                     const notificationData = {
                         to: studentId,
                         type: 'Alert',
-                        message: notification.message,
+                        message: `The ${block.type} schedule starting ${notifPayload.eventData.startDate} is now published.`,
                         read: false,
                         createdAt: serverTimestamp(),
                     };
@@ -879,5 +880,3 @@ export default function BlockAllocationPage() {
     </>
   );
 }
-
-    
