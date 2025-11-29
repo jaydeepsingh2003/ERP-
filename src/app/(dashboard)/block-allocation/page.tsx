@@ -39,7 +39,7 @@ import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissi
 import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import { useForm, useFieldArray, SubmitHandler, Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
@@ -74,13 +74,90 @@ const blockSchema = z.object({
   }),
   slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })),
   status: z.enum(['draft', 'published', 'archived']),
-  roomAssignments: z.record(z.string()).optional(),
+  roomAssignments: z.array(z.object({
+    courseId: z.string().min(1, 'Please select a course'),
+    roomId: z.string().min(1, 'Please select a room'),
+  })).optional(),
 });
 
 type BlockFormValues = z.infer<typeof blockSchema>;
 
+interface Course {
+    id: string;
+    code: string;
+    name: string;
+}
+interface Room {
+    id: string;
+    location: string;
+}
 
-function BlockFormFields({ control }: { control: any }) {
+function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<BlockFormValues>, courses: Course[], rooms: Room[] }) {
+    const { fields, append, remove } = useFieldArray({
+        control,
+        name: "roomAssignments",
+    });
+
+    return (
+        <div>
+            <FormLabel>Room Assignments</FormLabel>
+            <div className="space-y-2 mt-2">
+                {fields.map((field, index) => (
+                    <div key={field.id} className="flex items-end gap-2 p-3 border rounded-lg bg-muted/50">
+                        <div className="grid grid-cols-2 gap-2 flex-1">
+                             <FormField
+                                control={control}
+                                name={`roomAssignments.${index}.courseId`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-xs">Course</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="Select course" /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {courses.map(c => <SelectItem key={c.id} value={c.id}>{c.code} - {c.name}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={control}
+                                name={`roomAssignments.${index}.roomId`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-xs">Room</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="Select room" /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {rooms.map(r => <SelectItem key={r.id} value={r.id}>{r.location}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+                ))}
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => append({ courseId: '', roomId: '' })}
+                >
+                    Add Assignment
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+function BlockFormFields({ control, courses, rooms }: { control: any, courses: Course[], rooms: Room[] }) {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "slots",
@@ -203,11 +280,12 @@ function BlockFormFields({ control }: { control: any }) {
             </Button>
         </div>
       </div>
+       <RoomAssignmentsFields control={control} courses={courses} rooms={rooms} />
     </>
   )
 }
 
-function AddBlockDialog() {
+function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = React.useState(false);
@@ -222,19 +300,29 @@ function AddBlockDialog() {
             },
             slots: [],
             status: "draft",
+            roomAssignments: [],
         },
     });
 
     const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
         if (!firestore) return;
 
+        const assignments = data.roomAssignments?.reduce((acc, { courseId, roomId }) => {
+            if (courseId && roomId) {
+                acc[courseId] = roomId;
+            }
+            return acc;
+        }, {} as Record<string, string>) || {};
+
         const blockData = {
-            ...data,
+            type: data.type,
+            status: data.status,
             dateRange: {
                 start: data.dateRange.from,
                 end: data.dateRange.to || data.dateRange.from,
             },
             slots: data.slots.map(s => s.value),
+            roomAssignments: assignments,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         };
@@ -259,14 +347,14 @@ function AddBlockDialog() {
             <DialogTrigger asChild>
                 <Button><PlusCircle className="mr-2 h-4 w-4" /> Add New Block</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Add New Scheduling Block</DialogTitle>
                     <DialogDescription>Fill in the details for the new block.</DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <BlockFormFields control={form.control} />
+                        <BlockFormFields control={form.control} courses={courses} rooms={rooms} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -280,7 +368,7 @@ function AddBlockDialog() {
     )
 }
 
-function EditBlockDialog({ block }: { block: any }) {
+function EditBlockDialog({ block, courses, rooms }: { block: any, courses: Course[], rooms: Room[] }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = React.useState(false);
@@ -294,20 +382,32 @@ function EditBlockDialog({ block }: { block: any }) {
                 to: block.dateRange.end ? block.dateRange.end.toDate() : block.dateRange.start.toDate(),
             },
             slots: block.slots.map((s: string) => ({ value: s })),
+            roomAssignments: block.roomAssignments 
+                ? Object.entries(block.roomAssignments).map(([courseId, roomId]) => ({ courseId, roomId: roomId as string }))
+                : [],
         },
     });
 
     const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
         if (!firestore) return;
 
+        const assignments = data.roomAssignments?.reduce((acc, { courseId, roomId }) => {
+            if (courseId && roomId) {
+                acc[courseId] = roomId;
+            }
+            return acc;
+        }, {} as Record<string, string>) || {};
+
         const blockRef = doc(firestore, 'blocks', block.id);
         const updatedData = {
-            ...data,
+            type: data.type,
+            status: data.status,
             dateRange: {
                 start: data.dateRange.from,
                 end: data.dateRange.to || data.dateRange.from,
             },
             slots: data.slots.map(s => s.value), // Convert back to array of strings
+            roomAssignments: assignments,
             updatedAt: serverTimestamp(),
         };
 
@@ -334,13 +434,13 @@ function EditBlockDialog({ block }: { block: any }) {
                     </button>
                 </DialogTrigger>
             </DropdownMenuItem>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Edit Block</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <BlockFormFields control={form.control} />
+                        <BlockFormFields control={form.control} courses={courses} rooms={rooms}/>
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -398,7 +498,7 @@ function DeleteBlockDialog({ block }: { block: any }) {
     )
 }
 
-function BlockRow({ block }: { block: any }) {
+function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], rooms: Room[] }) {
     return (
         <TableRow>
             <TableCell>
@@ -423,7 +523,7 @@ function BlockRow({ block }: { block: any }) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <EditBlockDialog block={block} />
+                        <EditBlockDialog block={block} courses={courses} rooms={rooms} />
                         <DropdownMenuSeparator />
                         <DeleteBlockDialog block={block} />
                     </DropdownMenuContent>
@@ -433,7 +533,7 @@ function BlockRow({ block }: { block: any }) {
     );
 }
 
-function BlocksTable({ blocks, isLoading }: { blocks: any[] | null, isLoading: boolean }) {
+function BlocksTable({ blocks, isLoading, courses, rooms }: { blocks: any[] | null, isLoading: boolean, courses: Course[], rooms: Room[] }) {
     return (
         <Table>
             <TableHeader>
@@ -460,7 +560,7 @@ function BlocksTable({ blocks, isLoading }: { blocks: any[] | null, isLoading: b
                 </TableRow>
               ) : (
                 blocks.map((block) => (
-                  <BlockRow key={block.id} block={block} />
+                  <BlockRow key={block.id} block={block} courses={courses} rooms={rooms} />
                 ))
               )}
             </TableBody>
@@ -479,6 +579,9 @@ export default function BlockAllocationPage() {
 
     const blocksQuery = useMemoFirebase(() => firestore ? collection(firestore, 'blocks') : null, [firestore]);
     const { data: blocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
+    
+    const coursesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]);
+    const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
     const roomsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rooms') : null, [firestore]);
     const { data: rooms, isLoading: isLoadingRooms } = useQuery(roomsQuery);
@@ -510,14 +613,18 @@ export default function BlockAllocationPage() {
             setIsLoading(false);
         }
     };
+    
+    const allDataIsLoading = isLoadingBlocks || isLoadingCourses || isLoadingRooms;
+    const coursesData = courses || [];
+    const roomsData = rooms || [];
 
   return (
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Block Allocation</h1>
         <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={isLoadingBlocks}><Sparkles className="mr-2 h-4 w-4" /> Dynamically Adjust</Button>
-            <AddBlockDialog />
+            <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={allDataIsLoading}><Sparkles className="mr-2 h-4 w-4" /> Dynamically Adjust</Button>
+            <AddBlockDialog courses={coursesData} rooms={roomsData} />
         </div>
       </div>
         <Card>
@@ -532,10 +639,10 @@ export default function BlockAllocationPage() {
                         <TabsTrigger value="exam">Exams</TabsTrigger>
                     </TabsList>
                     <TabsContent value="regular" className="pt-4">
-                        <BlocksTable blocks={regularBlocks} isLoading={isLoadingBlocks} />
+                        <BlocksTable blocks={regularBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} />
                     </TabsContent>
                     <TabsContent value="exam" className="pt-4">
-                        <BlocksTable blocks={examBlocks} isLoading={isLoadingBlocks} />
+                        <BlocksTable blocks={examBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} />
                     </TabsContent>
                 </Tabs>
             </CardContent>
@@ -574,7 +681,7 @@ export default function BlockAllocationPage() {
                         <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary"/> AI Suggestions</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <Button onClick={handleAdjustSchedule} disabled={isLoading || isLoadingBlocks || isLoadingRooms} className="mb-4 w-full">
+                        <Button onClick={handleAdjustSchedule} disabled={isLoading || allDataIsLoading} className="mb-4 w-full">
                             {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Analyzing...</> : "Generate Adjusted Schedule"}
                         </Button>
                         {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
@@ -602,3 +709,5 @@ export default function BlockAllocationPage() {
     </>
   );
 }
+
+    
