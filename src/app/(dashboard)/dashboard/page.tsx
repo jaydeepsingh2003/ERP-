@@ -81,15 +81,10 @@ export default function Dashboard() {
     }, [firestore]);
     const { data: recentApplications, isLoading: loadingRecentApps } = useQuery(recentApplicationsQuery);
 
-    // Query for recent notifications
-    const notificationsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'notifications'), orderBy('createdAt', 'desc'), limit(5));
-    }, [firestore]);
-    const { data: recentNotifications, isLoading: loadingNotifications } = useQuery(notificationsQuery);
-
     const totalStudents = users?.filter(u => u.role === 'student').length || 0;
     const totalFaculty = users?.filter(u => u.role === 'faculty').length || 0;
+    const facultyMembers = users?.filter(u => u.role === 'faculty') || [];
+
 
     const summaryCards = [
         { title: 'Total Users', value: loadingUsers ? '...' : (users?.length || 0).toString(), change: `${totalStudents} students, ${totalFaculty} faculty`, icon: Users },
@@ -171,32 +166,33 @@ export default function Dashboard() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
+            <CardTitle>Faculty Roster</CardTitle>
             <CardDescription>
-              An overview of recent system notifications.
+              An overview of all faculty members.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            {loadingNotifications ? (
+            {loadingUsers ? (
                 <div className="flex items-center justify-center text-sm text-muted-foreground p-8"><Loader className="animate-spin" /></div>
-            ) : !recentNotifications || recentNotifications.length === 0 ? (
+            ) : !facultyMembers || facultyMembers.length === 0 ? (
                 <div className="flex items-center justify-center text-sm text-muted-foreground p-8">
-                No recent activity.
+                No faculty members found.
                 </div>
             ) : (
-                recentNotifications.map(notif => (
-                    <div key={notif.id} className="flex items-center gap-4">
-                        <div className="bg-primary/10 p-2 rounded-full">
-                           <Bell className="h-5 w-5 text-primary" />
+                <div className="space-y-4">
+                    {facultyMembers.map(faculty => (
+                        <div key={faculty.uid} className="flex items-center gap-4">
+                            <Avatar className="h-9 w-9">
+                                <AvatarImage src={faculty.photoURL} alt="Avatar" />
+                                <AvatarFallback>{faculty.displayName?.charAt(0) || 'F'}</AvatarFallback>
+                            </Avatar>
+                            <div className="grid gap-1 text-sm">
+                                <p className="font-medium">{faculty.displayName}</p>
+                                <p className="text-xs text-muted-foreground">{faculty.email}</p>
+                            </div>
                         </div>
-                        <div className="grid gap-1 text-sm">
-                            <p className="font-medium">{notif.message}</p>
-                            <p className="text-xs text-muted-foreground">
-                                {notif.createdAt?.toDate ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true }) : 'just now'}
-                            </p>
-                        </div>
-                    </div>
-                ))
+                    ))}
+                </div>
             )}
           </CardContent>
         </Card>
