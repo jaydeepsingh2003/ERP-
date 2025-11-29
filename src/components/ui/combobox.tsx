@@ -18,6 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { ScrollArea } from "./scroll-area";
 
 interface ComboBoxProps {
   options: { label: string; value: string }[];
@@ -61,26 +62,31 @@ export function ComboBox({
           <CommandInput placeholder={searchPlaceholder} />
           <CommandEmpty>{noResultsText}</CommandEmpty>
           <CommandList>
-            <CommandGroup>
-                {options.map((option) => (
-                <CommandItem
-                    key={option.value}
-                    value={option.value}
-                    onSelect={(currentValue) => {
-                        onChange(currentValue === value ? "" : currentValue)
-                        setOpen(false)
-                    }}
-                >
-                    <Check
-                    className={cn(
-                        "mr-2 h-4 w-4",
-                        value === option.value ? "opacity-100" : "opacity-0"
-                    )}
-                    />
-                    {option.label}
-                </CommandItem>
-                ))}
-            </CommandGroup>
+            <ScrollArea className="h-72">
+              <CommandGroup>
+                  {options.map((option) => (
+                  <CommandItem
+                      key={option.value}
+                      value={option.label} // Search by label
+                      onSelect={(currentLabel) => {
+                          const selectedOption = options.find(opt => opt.label.toLowerCase() === currentLabel.toLowerCase());
+                          if (selectedOption) {
+                            onChange(selectedOption.value === value ? "" : selectedOption.value)
+                          }
+                          setOpen(false)
+                      }}
+                  >
+                      <Check
+                      className={cn(
+                          "mr-2 h-4 w-4",
+                          value === option.value ? "opacity-100" : "opacity-0"
+                      )}
+                      />
+                      {option.label}
+                  </CommandItem>
+                  ))}
+              </CommandGroup>
+            </ScrollArea>
           </CommandList>
         </Command>
       </PopoverContent>
