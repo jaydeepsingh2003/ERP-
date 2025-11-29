@@ -81,70 +81,76 @@ function PersonalizedLearningPathForm() {
   };
 
   return (
-    <div className="grid md:grid-cols-2 gap-6">
-      <div className="space-y-4">
-        <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-            <Label htmlFor="studentId-lp">Student</Label>
-            <ComboBox
-                options={studentOptions}
-                value={selectedStudentId}
-                onChange={setSelectedStudentId}
-                placeholder="Select student..."
-                searchPlaceholder="Search students..."
-                noResultsText="No students found."
-                disabled={isLoadingStudents}
-            />
-            </div>
-            <div className="space-y-2">
-            <Label htmlFor="performanceData-lp">Performance Data</Label>
-            <Input id="performanceData-lp" name="performanceData" placeholder="e.g., Low in Math, High in Arts" />
-            </div>
-            <div className="space-y-2">
-            <Label htmlFor="learningStyle-lp">Learning Style</Label>
-            <Select name="learningStyle">
-                <SelectTrigger>
-                    <SelectValue placeholder="Select style" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="visual">Visual</SelectItem>
-                    <SelectItem value="auditory">Auditory</SelectItem>
-                    <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
-                </SelectContent>
-            </Select>
-            </div>
-            <div>
-                <Button type="submit" disabled={isLoading || isLoadingStudents}>
-                {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Path</>}
-                </Button>
-            </div>
-        </form>
-      </div>
+    <div className="grid md:grid-cols-2 gap-6 items-start">
+      <Card>
+        <CardHeader>
+          <CardTitle>Student Details</CardTitle>
+          <CardDescription>Provide the student's information to generate a path.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+              <Label htmlFor="studentId-lp">Student</Label>
+              <ComboBox
+                  options={studentOptions}
+                  value={selectedStudentId}
+                  onChange={setSelectedStudentId}
+                  placeholder="Select student..."
+                  searchPlaceholder="Search students..."
+                  noResultsText="No students found."
+                  disabled={isLoadingStudents}
+              />
+              </div>
+              <div className="space-y-2">
+              <Label htmlFor="performanceData-lp">Performance Data</Label>
+              <Input id="performanceData-lp" name="performanceData" placeholder="e.g., Low in Math, High in Arts" />
+              </div>
+              <div className="space-y-2">
+              <Label htmlFor="learningStyle-lp">Learning Style</Label>
+              <Select name="learningStyle">
+                  <SelectTrigger>
+                      <SelectValue placeholder="Select style" />
+                  </SelectTrigger>
+                  <SelectContent>
+                      <SelectItem value="visual">Visual</SelectItem>
+                      <SelectItem value="auditory">Auditory</SelectItem>
+                      <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
+                  </SelectContent>
+              </Select>
+              </div>
+              <div>
+                  <Button type="submit" disabled={isLoading || isLoadingStudents}>
+                  {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Path</>}
+                  </Button>
+              </div>
+          </form>
+        </CardContent>
+      </Card>
       
-      <Card className="bg-muted/50">
+      <Card className="bg-muted/50 h-full flex flex-col">
         <CardHeader>
             <CardTitle>AI Generated Path</CardTitle>
             <CardDescription>The recommended learning path will appear here.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex-grow flex flex-col">
             {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-            {isLoading && <div className="flex justify-center items-center h-40"><Loader className="animate-spin" /></div>}
+            {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
             {learningPath && (
-                <ScrollArea className="h-64 pr-4">
-                    <div className="space-y-4">
+                <ScrollArea className="flex-grow">
+                    <div className="space-y-4 pr-4">
                         <div>
                             <h4 className="font-semibold">Path for {studentOptions.find(s => s.value === selectedStudentId)?.label}</h4>
-                            <p className="text-muted-foreground">{learningPath.recommendedPath}</p>
+                            <p className="text-muted-foreground text-sm">{learningPath.recommendedPath}</p>
                         </div>
                         <div>
                             <h4 className="font-semibold">Reasoning</h4>
-                            <p className="text-muted-foreground">{learningPath.reasoning}</p>
+                            <p className="text-muted-foreground text-sm">{learningPath.reasoning}</p>
                         </div>
                     </div>
                 </ScrollArea>
             )}
              {!learningPath && !isLoading && !error && (
-                <div className="flex justify-center items-center h-40 text-muted-foreground">
+                <div className="flex justify-center items-center flex-grow text-muted-foreground">
                     Results will be displayed here.
                 </div>
             )}
@@ -187,56 +193,63 @@ function PredictiveAttendanceForm() {
   };
 
   return (
-    <div className="grid md:grid-cols-2 gap-6">
-      <div className="space-y-4">
-        <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-            <Label htmlFor="studentId-pa">Student ID</Label>
-            <Input id="studentId-pa" name="studentId" placeholder="e.g., STU123" />
-            </div>
-            <div className="space-y-2">
-            <Label htmlFor="courseId-pa">Course ID</Label>
-            <Input id="courseId-pa" name="courseId" placeholder="e.g., CS101" />
-            </div>
-            <div className="space-y-2">
-            <Label htmlFor="attendanceRecords-pa">Historical Attendance Records</Label>
-            <Textarea id="attendanceRecords-pa" name="attendanceRecords" placeholder='e.g., {"2024-08-01": "Present", "2024-08-03": "Absent"}' />
-            </div>
-            <div>
-                <Button type="submit" disabled={isLoading}>
-                {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : <><Sparkles className="mr-2 h-4 w-4" /> Predict Attendance</>}
-                </Button>
-            </div>
-        </form>
-      </div>
-      <Card className="bg-muted/50">
+    <div className="grid md:grid-cols-2 gap-6 items-start">
+      <Card>
+        <CardHeader>
+          <CardTitle>Prediction Inputs</CardTitle>
+          <CardDescription>Provide historical data to predict future attendance.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+              <Label htmlFor="studentId-pa">Student ID</Label>
+              <Input id="studentId-pa" name="studentId" placeholder="e.g., STU123" />
+              </div>
+              <div className="space-y-2">
+              <Label htmlFor="courseId-pa">Course ID</Label>
+              <Input id="courseId-pa" name="courseId" placeholder="e.g., CS101" />
+              </div>
+              <div className="space-y-2">
+              <Label htmlFor="attendanceRecords-pa">Historical Attendance Records</Label>
+              <Textarea id="attendanceRecords-pa" name="attendanceRecords" placeholder='e.g., {"2024-08-01": "Present", "2024-08-03": "Absent"}' />
+              </div>
+              <div>
+                  <Button type="submit" disabled={isLoading}>
+                  {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : <><Sparkles className="mr-2 h-4 w-4" /> Predict Attendance</>}
+                  </Button>
+              </div>
+          </form>
+        </CardContent>
+      </Card>
+      
+      <Card className="bg-muted/50 h-full flex flex-col">
         <CardHeader>
             <CardTitle>Prediction Result</CardTitle>
             <CardDescription>The attendance prediction will appear here.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex-grow flex flex-col">
             {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-            {isLoading && <div className="flex justify-center items-center h-40"><Loader className="animate-spin" /></div>}
+            {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
             {prediction && (
-                <ScrollArea className="h-64 pr-4">
-                    <div className="space-y-4">
+                <ScrollArea className="flex-grow">
+                    <div className="space-y-4 pr-4">
                         <div>
                             <h4 className="font-semibold">Predicted Rate</h4>
                             <p className="text-2xl font-bold text-primary">{(prediction.predictedAttendanceRate * 100).toFixed(1)}%</p>
                         </div>
                         <div>
                             <h4 className="font-semibold">Risk Factors</h4>
-                            <p className="text-muted-foreground">{prediction.riskFactors}</p>
+                            <p className="text-muted-foreground text-sm">{prediction.riskFactors}</p>
                         </div>
                         <div>
-                            <h4 className="font-semibold">Recommendations</h4>
-                            <p className="text-muted-foreground">{prediction.recommendations}</p>
+                            <h4 className="font-semibold">Recommendations for Faculty</h4>
+                            <p className="text-muted-foreground text-sm">{prediction.recommendations}</p>
                         </div>
                     </div>
                 </ScrollArea>
             )}
              {!prediction && !isLoading && !error && (
-                <div className="flex justify-center items-center h-40 text-muted-foreground">
+                <div className="flex justify-center items-center flex-grow text-muted-foreground">
                     Results will be displayed here.
                 </div>
             )}
