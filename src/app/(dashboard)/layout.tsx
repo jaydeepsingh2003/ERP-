@@ -24,6 +24,8 @@ import {
   ClipboardCheck,
   SearchCode,
   Building,
+  GitPullRequest,
+  CalendarClock,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,6 +62,7 @@ const adminNavItems = [
     { href: "/obe-settings", icon: Settings, label: "OBE Settings" },
     { href: "/curriculum-analysis", icon: SearchCode, label: "Curriculum Analysis" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
+    { href: "/timetable-requests", icon: GitPullRequest, label: "Timetable Requests" },
     { href: "/notifications", icon: Bell, label: "Notifications" },
 ];
 
@@ -77,6 +80,7 @@ const facultyNavItems = [
     { href: "/faculty/courses", icon: BookOpen, label: "Student Enrollments" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
     { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
+    { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
