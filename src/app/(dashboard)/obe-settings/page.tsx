@@ -71,6 +71,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 // Vision & Mission Form
 const visionMissionSchema = z.object({
@@ -259,8 +260,11 @@ function AddProgramDialog() {
     const [open, setOpen] = React.useState(false);
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    const form = useForm({
-        resolver: zodResolver(z.object({ name: z.string().min(1, "Program name is required") }))
+    const form = useForm<{name: string}>({
+        resolver: zodResolver(z.object({ name: z.string().min(1, "Program name is required") })),
+        defaultValues: {
+            name: ""
+        }
     });
 
     const onSubmit = async (data: {name: string}) => {
@@ -299,11 +303,15 @@ function AddOutcomeDialog({ type, programId }: { type: 'PO' | 'PSO', programId: 
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const collectionName = type === 'PO' ? 'programOutcomes' : 'programSpecificOutcomes';
-    const form = useForm({
+    const form = useForm<{code: string, text: string}>({
         resolver: zodResolver(z.object({ 
             code: z.string().min(1, "Code is required"),
             text: z.string().min(1, "Description is required"),
-        }))
+        })),
+        defaultValues: {
+            code: "",
+            text: ""
+        }
     });
 
     const onSubmit = async (data: {code: string, text: string}) => {
