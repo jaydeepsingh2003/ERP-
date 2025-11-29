@@ -113,7 +113,7 @@ function PersonalizedLearningPathForm() {
         </div>
         <div className="md:col-span-3">
             <Button type="submit" disabled={isLoading || isLoadingStudents}>
-              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : 'Generate Path'}
+              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Path</>}
             </Button>
         </div>
       </form>
@@ -190,7 +190,7 @@ function PredictiveAttendanceForm() {
         </div>
         <div className="md:col-span-2">
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : 'Predict Attendance'}
+              {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : <><Sparkles className="mr-2 h-4 w-4" /> Predict Attendance</>}
             </Button>
         </div>
       </form>
