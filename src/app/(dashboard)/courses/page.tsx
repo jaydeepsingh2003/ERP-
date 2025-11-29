@@ -32,10 +32,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Loader, PlusCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
+import { Loader, PlusCircle, MoreHorizontal, Edit, Trash, X } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { useForm, SubmitHandler } from 'react-hook-form';
+import { useForm, SubmitHandler, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
@@ -48,6 +48,12 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+
+const cloSchema = z.object({
+  code: z.string().min(1, 'CLO code is required'),
+  description: z.string().min(1, 'CLO description is required'),
+});
 
 const courseSchema = z.object({
   name: z.string().min(1, 'Course name is required'),
@@ -55,9 +61,144 @@ const courseSchema = z.object({
   credits: z.coerce.number().min(1, 'Credits must be at least 1'),
   semester: z.coerce.number().min(1, 'Semester must be at least 1'),
   program: z.string().min(1, 'Program is required'),
+  clo: z.array(cloSchema).optional(),
 });
 
 type CourseFormValues = z.infer<typeof courseSchema>;
+
+function CourseFormFields({ control, form }: { control: any, form: any}) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "clo",
+  });
+
+  return (
+    <>
+      <FormField
+        control={control}
+        name="name"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Course Name</FormLabel>
+            <FormControl>
+              <Input placeholder="e.g., Introduction to Programming" {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+       <FormField
+        control={control}
+        name="code"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Course Code</FormLabel>
+            <FormControl>
+              <Input placeholder="e.g., CS101" {...field} />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={control}
+        name="program"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Program</FormLabel>
+            <Select onValueChange={field.onChange} defaultValue={field.value}>
+              <FormControl>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a program" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
+                <SelectItem value="B.B.A.">B.B.A.</SelectItem>
+                <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <FormField
+          control={control}
+          name="credits"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Credits</FormLabel>
+              <FormControl>
+                <Input type="number" min="1" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="semester"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Semester</FormLabel>
+              <FormControl>
+                <Input type="number" min="1" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+
+       <div>
+        <FormLabel>Course Learning Outcomes (CLOs)</FormLabel>
+        <div className="space-y-2 mt-2">
+          {fields.map((field, index) => (
+            <div key={field.id} className="flex items-center gap-2 p-2 border rounded-md">
+              <FormField
+                control={control}
+                name={`clo.${index}.code`}
+                render={({ field }) => (
+                  <FormItem className="flex-grow">
+                    <FormControl>
+                      <Input placeholder={`CLO-${index + 1}`} {...field} />
+                    </FormControl>
+                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={control}
+                name={`clo.${index}.description`}
+                render={({ field }) => (
+                  <FormItem className="flex-grow-[3]">
+                    <FormControl>
+                      <Textarea placeholder="Describe the learning outcome..." {...field} className="h-10" />
+                    </FormControl>
+                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => append({ code: `CLO-${fields.length + 1}`, description: '' })}
+          >
+            Add CLO
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 
 function AddCourseDialog() {
   const { firestore } = useFirebase();
@@ -72,6 +213,7 @@ function AddCourseDialog() {
       credits: 1,
       semester: 1,
       program: '',
+      clo: [],
     },
   });
 
@@ -101,89 +243,14 @@ function AddCourseDialog() {
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Course
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add New Course</DialogTitle>
-          <DialogDescription>Fill in the details for the new course.</DialogDescription>
+          <DialogDescription>Fill in the details for the new course, including its learning outcomes.</DialogDescription>
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Introduction to Programming" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="code"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course Code</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., CS101" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="program"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Program</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a program" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
-                      <SelectItem value="B.B.A.">B.B.A.</SelectItem>
-                      <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="credits"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Credits</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="semester"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Semester</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <CourseFormFields control={form.control} form={form} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -205,7 +272,10 @@ function EditCourseDialog({ course }: { course: any }) {
 
   const form = useForm<CourseFormValues>({
     resolver: zodResolver(courseSchema),
-    defaultValues: course,
+    defaultValues: {
+        ...course,
+        clo: course.clo || [], // Ensure clo is an array
+    },
   });
 
   const onSubmit: SubmitHandler<CourseFormValues> = async (data) => {
@@ -237,89 +307,14 @@ function EditCourseDialog({ course }: { course: any }) {
             </button>
         </DialogTrigger>
       </DropdownMenuItem>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit Course</DialogTitle>
           <DialogDescription>Update the details for {course.name}.</DialogDescription>
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Introduction to Programming" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="code"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course Code</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., CS101" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="program"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Program</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a program" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                       <SelectItem value="B.Sc. Computer Science">B.Sc. Computer Science</SelectItem>
-                      <SelectItem value="B.B.A.">B.B.A.</SelectItem>
-                      <SelectItem value="B.A. in Arts & Humanities">B.A. in Arts & Humanities</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="credits"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Credits</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="semester"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Semester</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+             <CourseFormFields control={form.control} form={form} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -480,5 +475,3 @@ export default function CoursesPage() {
     </>
   );
 }
-
-    
