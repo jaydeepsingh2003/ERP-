@@ -14,9 +14,21 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
-const poData: { name: string; attainment: number }[] = [];
+const poData = [
+  { name: 'PO1', attainment: 85 },
+  { name: 'PO2', attainment: 78 },
+  { name: 'PO3', attainment: 92 },
+  { name: 'PO4', attainment: 81 },
+  { name: 'PO5', attainment: 75 },
+  { name: 'PO6', attainment: 88 },
+];
 
-const learningStylesData: { name: string; value: number }[] = [];
+
+const learningStylesData = [
+    { name: 'Visual', value: 45 },
+    { name: 'Auditory', value: 30 },
+    { name: 'Kinesthetic', value: 25 },
+];
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
 function PersonalizedLearningPathForm() {
