@@ -285,5 +285,56 @@ service cloud.firestore {
       // Allow user to only update the 'read' status
       allow update: if isOwner(resource.data.to) && request.resource.data.keys().hasOnly(['read']);
     }
+
+    /**
+     * @description   Manages the institution's vision statement.
+     * @path          /vision/main
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     */
+    match /vision/main {
+      allow get: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    /**
+     * @description   Manages the institution's mission statement.
+     * @path          /mission/main
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     */
+    match /mission/main {
+      allow get: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    /**
+     * @description   Manages academic programs.
+     * @path          /programs/{programId}
+     * @allow         Read-only for all signed-in users. Writable only by admins.
+     */
+    match /programs/{programId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+
+      /**
+       * @description   Manages Program Outcomes (POs) for a program.
+       * @path          /programs/{programId}/programOutcomes/{poId}
+       */
+      match /programOutcomes/{poId} {
+        allow get: if isSignedIn();
+        allow list: if isSignedIn();
+        allow create, update, delete: if isAdmin();
+      }
+
+      /**
+       * @description   Manages Program Specific Outcomes (PSOs) for a program.
+       * @path          /programs/{programId}/programSpecificOutcomes/{psoId}
+       */
+      match /programSpecificOutcomes/{psoId} {
+        allow get: if isSignedIn();
+        allow list: if isSignedIn();
+        allow create, update, delete: if isAdmin();
+      }
+    }
   }
 }

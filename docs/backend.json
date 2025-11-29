@@ -509,6 +509,77 @@
           "description": "Timestamp when the notification was created."
         }
       }
+    },
+    "Vision": {
+      "title": "Vision",
+      "description": "Represents the institution's vision statement.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The vision statement."
+        }
+      }
+    },
+    "Mission": {
+      "title": "Mission",
+      "description": "Represents the institution's mission statement.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The mission statement."
+        }
+      }
+    },
+    "Program": {
+      "title": "Program",
+      "description": "Represents an academic program offered by the institution.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the program (e.g., B.Sc. Computer Science)."
+        }
+      }
+    },
+    "ProgramOutcome": {
+      "title": "Program Outcome",
+      "description": "Represents a Program Outcome (PO) for a specific academic program.",
+      "type": "object",
+      "properties": {
+        "programRef": {
+          "type": "string",
+          "description": "A reference to the document in the 'programs' collection."
+        },
+        "code": {
+          "type": "string",
+          "description": "The unique code for the PO (e.g., PO1)."
+        },
+        "text": {
+          "type": "string",
+          "description": "The detailed description of the Program Outcome."
+        }
+      }
+    },
+    "ProgramSpecificOutcome": {
+      "title": "Program Specific Outcome",
+      "description": "Represents a Program Specific Outcome (PSO) for a specific academic program.",
+      "type": "object",
+      "properties": {
+        "programRef": {
+          "type": "string",
+          "description": "A reference to the document in the 'programs' collection."
+        },
+        "code": {
+          "type": "string",
+          "description": "The unique code for the PSO (e.g., PSO1)."
+        },
+        "text": {
+          "type": "string",
+          "description": "The detailed description of the Program Specific Outcome."
+        }
+      }
     }
   },
   "auth": {
@@ -727,6 +798,82 @@
             {
               "name": "notifId",
               "description": "The unique identifier for the notification."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/vision/main",
+        "definition": {
+          "entityName": "Vision",
+          "schema": {
+            "$ref": "#/entities/Vision"
+          },
+          "description": "A singleton document storing the institution's vision."
+        }
+      },
+      {
+        "path": "/mission/main",
+        "definition": {
+          "entityName": "Mission",
+          "schema": {
+            "$ref": "#/entities/Mission"
+          },
+          "description": "A singleton document storing the institution's mission."
+        }
+      },
+      {
+        "path": "/programs/{programId}",
+        "definition": {
+          "entityName": "Program",
+          "schema": {
+            "$ref": "#/entities/Program"
+          },
+          "description": "Stores academic programs offered by the institution.",
+          "params": [
+            {
+              "name": "programId",
+              "description": "The unique identifier for the program."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/programs/{programId}/programOutcomes/{poId}",
+        "definition": {
+          "entityName": "ProgramOutcome",
+          "schema": {
+            "$ref": "#/entities/ProgramOutcome"
+          },
+          "description": "Stores Program Outcomes (POs) for a specific program.",
+          "params": [
+            {
+              "name": "programId",
+              "description": "The parent program's identifier."
+            },
+            {
+              "name": "poId",
+              "description": "The unique identifier for the Program Outcome."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/programs/{programId}/programSpecificOutcomes/{psoId}",
+        "definition": {
+          "entityName": "ProgramSpecificOutcome",
+          "schema": {
+            "$ref": "#/entities/ProgramSpecificOutcome"
+          },
+          "description": "Stores Program Specific Outcomes (PSOs) for a specific program.",
+          "params": [
+            {
+              "name": "programId",
+              "description": "The parent program's identifier."
+            },
+            {
+              "name": "psoId",
+              "description": "The unique identifier for the Program Specific Outcome."
             }
           ]
         }
