@@ -169,20 +169,22 @@ function AddFacultyDialog({ users, courses: allCourses }: { users: any[], course
                                 <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )}
                         />
-                         <FormField
-                            control={form.control}
-                            name="department"
-                            render={({ field }) => (
-                                <FormItem><FormLabel>Department</FormLabel><FormControl><Input {...field} placeholder="e.g., Computer Science" /></FormControl><FormMessage /></FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="office"
-                            render={({ field }) => (
-                                <FormItem><FormLabel>Office Location</FormLabel><FormControl><Input {...field} placeholder="e.g., Building C, Office 203" /></FormControl><FormMessage /></FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="department"
+                                render={({ field }) => (
+                                    <FormItem><FormLabel>Department</FormLabel><FormControl><Input {...field} placeholder="e.g., Computer Science" /></FormControl><FormMessage /></FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="office"
+                                render={({ field }) => (
+                                    <FormItem><FormLabel>Office Location</FormLabel><FormControl><Input {...field} placeholder="e.g., Building C, Office 203" /></FormControl><FormMessage /></FormItem>
+                                )}
+                            />
+                        </div>
                          <FormField
                             control={form.control}
                             name="contact"
@@ -304,28 +306,30 @@ function EditFacultyDialog({ faculty, courses: allCourses }: { faculty: any, cou
                 </FormItem>
               )}
             />
-             <FormField
-              control={form.control}
-              name="department"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Department</FormLabel>
-                  <FormControl><Input {...field} placeholder="e.g., Computer Science" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="office"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Office Location</FormLabel>
-                  <FormControl><Input {...field} placeholder="e.g., Building C, Office 203" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                control={form.control}
+                name="department"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Department</FormLabel>
+                    <FormControl><Input {...field} placeholder="e.g., Computer Science" /></FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="office"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Office Location</FormLabel>
+                    <FormControl><Input {...field} placeholder="e.g., Building C, Office 203" /></FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            </div>
              <FormField
               control={form.control}
               name="contact"
