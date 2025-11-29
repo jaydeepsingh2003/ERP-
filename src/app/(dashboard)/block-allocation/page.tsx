@@ -57,6 +57,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
@@ -159,7 +160,7 @@ function BlockFormFields({ control }: { control: any }) {
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="range"
-                  selected={{from: field.value.from, to: field.value.to}}
+                  selected={{from: field.value?.from, to: field.value?.to}}
                   onSelect={(range) => field.onChange({from: range?.from, to: range?.to})}
                   numberOfMonths={2}
                 />
@@ -231,7 +232,7 @@ function AddBlockDialog() {
             ...data,
             dateRange: {
                 start: data.dateRange.from,
-                end: data.dateRange.to || data.dateRange.from, // Ensure 'end' is not undefined
+                end: data.dateRange.to || data.dateRange.from,
             },
             slots: data.slots.map(s => s.value),
             createdAt: serverTimestamp(),
@@ -400,12 +401,14 @@ function DeleteBlockDialog({ block }: { block: any }) {
 function BlockRow({ block }: { block: any }) {
     return (
         <TableRow>
-            <TableCell className="font-medium capitalize">{block.type}</TableCell>
             <TableCell>
                 {block.dateRange?.start?.toDate ? format(block.dateRange.start.toDate(), 'PPP') : 'N/A'} - {block.dateRange?.end?.toDate ? format(block.dateRange.end.toDate(), 'PPP') : 'N/A'}
             </TableCell>
             <TableCell>
                 <Badge variant={statusVariant[block.status] || 'secondary'} className="capitalize">{block.status}</Badge>
+            </TableCell>
+            <TableCell>
+                {block.slots ? block.slots.length : 0}
             </TableCell>
             <TableCell>
                 {block.roomAssignments ? Object.keys(block.roomAssignments).length : 0}
@@ -430,6 +433,42 @@ function BlockRow({ block }: { block: any }) {
     );
 }
 
+function BlocksTable({ blocks, isLoading }: { blocks: any[] | null, isLoading: boolean }) {
+    return (
+        <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date Range</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Slots Defined</TableHead>
+                <TableHead>Rooms Assigned</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center h-24">
+                    <Loader className="mx-auto animate-spin" />
+                  </TableCell>
+                </TableRow>
+              ) : !blocks || blocks.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center">
+                    No scheduling blocks of this type have been created.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                blocks.map((block) => (
+                  <BlockRow key={block.id} block={block} />
+                ))
+              )}
+            </TableBody>
+          </Table>
+    );
+}
+
+
 export default function BlockAllocationPage() {
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
     const [isLoading, setIsLoading] = React.useState(false);
@@ -444,6 +483,12 @@ export default function BlockAllocationPage() {
     const roomsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rooms') : null, [firestore]);
     const { data: rooms, isLoading: isLoadingRooms } = useQuery(roomsQuery);
     
+    const { regularBlocks, examBlocks } = React.useMemo(() => {
+        const regular = blocks?.filter(b => b.type === 'regular') || [];
+        const exam = blocks?.filter(b => b.type === 'exam') || [];
+        return { regularBlocks: regular, examBlocks: exam };
+    }, [blocks]);
+
     const handleAdjustSchedule = async () => {
         setIsLoading(true);
         setError(null);
@@ -475,44 +520,26 @@ export default function BlockAllocationPage() {
             <AddBlockDialog />
         </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Scheduling Blocks</CardTitle>
-          <CardDescription>Overview of all regular class and exam scheduling blocks.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Block Type</TableHead>
-                <TableHead>Date Range</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Rooms Assigned</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoadingBlocks ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center h-24">
-                    <Loader className="mx-auto animate-spin" />
-                  </TableCell>
-                </TableRow>
-              ) : !blocks || blocks.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center">
-                    No scheduling blocks have been created.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                blocks.map((block) => (
-                  <BlockRow key={block.id} block={block} />
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+        <Card>
+            <CardHeader>
+                <CardTitle>Scheduling Blocks</CardTitle>
+                <CardDescription>Overview of all regular class and exam scheduling blocks.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Tabs defaultValue="regular">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="regular">Regular Classes</TabsTrigger>
+                        <TabsTrigger value="exam">Exams</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="regular" className="pt-4">
+                        <BlocksTable blocks={regularBlocks} isLoading={isLoadingBlocks} />
+                    </TabsContent>
+                    <TabsContent value="exam" className="pt-4">
+                        <BlocksTable blocks={examBlocks} isLoading={isLoadingBlocks} />
+                    </TabsContent>
+                </Tabs>
+            </CardContent>
+        </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-3xl">
@@ -575,5 +602,3 @@ export default function BlockAllocationPage() {
     </>
   );
 }
-
-    
