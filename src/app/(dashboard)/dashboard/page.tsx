@@ -7,6 +7,7 @@ import {
   BookOpen,
   FileText,
   Users,
+  GitPullRequest,
 } from "lucide-react";
 import Link from "next/link";
 import { format, formatDistanceToNow } from "date-fns";
@@ -30,7 +31,7 @@ import {
 } from "@/components/ui/table";
 import { useFirebase, useQuery, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { Loader, Bell } from 'lucide-react';
+import { Loader } from 'lucide-react';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -41,18 +42,19 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
 
 function RecentApplicationRow({ application }: { application: any }) {
     const { data: applicant } = useQuery(useMemoFirebase(() => {
-        if (!application.studentRef) return null;
-        return query(collection(application.firestore, 'users'), where('uid', '==', application.studentRef));
+        if (!application.studentRef || !application.firestore) return null;
+        return query(collection(application.firestore, 'users'), where('uid', '==', application.studentRef), limit(1));
     }, [application.studentRef, application.firestore]));
 
     const applicantName = applicant?.[0]?.displayName || 'Loading...';
+    const applicantEmail = applicant?.[0]?.email || '';
 
     return (
         <TableRow>
             <TableCell>
                 <div className="font-medium">{applicantName}</div>
                 <div className="hidden text-sm text-muted-foreground md:inline">
-                    {applicant?.[0]?.email}
+                    {applicantEmail}
                 </div>
             </TableCell>
             <TableCell className="hidden xl:table-column">{application.formData?.program}</TableCell>
@@ -69,12 +71,19 @@ function RecentApplicationRow({ application }: { application: any }) {
 export default function Dashboard() {
     const { firestore } = useFirebase();
 
-    // Query for summary card data
+    // --- Query for summary card data ---
     const { data: users, isLoading: loadingUsers } = useQuery(useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]));
     const { data: applications, isLoading: loadingApplications } = useQuery(useMemoFirebase(() => firestore ? collection(firestore, 'applications') : null, [firestore]));
     const { data: courses, isLoading: loadingCourses } = useQuery(useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]));
+    
+    // --- Query for pending timetable requests ---
+    const timetableRequestsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'timetableRequests'), where('status', '==', 'pending'), limit(5));
+    }, [firestore]);
+    const { data: pendingRequests, isLoading: loadingRequests } = useQuery(timetableRequestsQuery);
 
-    // Query for recent applications
+    // --- Query for recent applications ---
     const recentApplicationsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'applications'), orderBy('submittedAt', 'desc'), limit(5));
@@ -83,14 +92,17 @@ export default function Dashboard() {
 
     const totalStudents = users?.filter(u => u.role === 'student').length || 0;
     const totalFaculty = users?.filter(u => u.role === 'faculty').length || 0;
-    const facultyMembers = users?.filter(u => u.role === 'faculty') || [];
-
+    
+    const facultyMap = React.useMemo(() => {
+        if (!users) return new Map();
+        return new Map(users.filter(u => u.role === 'faculty').map(u => [u.uid, u]));
+    }, [users]);
 
     const summaryCards = [
-        { title: 'Total Users', value: loadingUsers ? '...' : (users?.length || 0).toString(), change: `${totalStudents} students, ${totalFaculty} faculty`, icon: Users },
-        { title: 'New Applications', value: loadingApplications ? '...' : (applications?.filter(a => a.status === 'submitted').length || 0).toString(), change: `Total: ${applications?.length || 0}`, icon: FileText },
-        { title: 'Courses Offered', value: loadingCourses ? '...' : (courses?.length || 0).toString(), change: 'Across all programs', icon: BookOpen },
-        { title: 'Faculty Members', value: loadingUsers ? '...' : totalFaculty.toString(), change: 'Active this semester', icon: Users },
+        { title: 'Total Students', value: loadingUsers ? '...' : totalStudents.toString(), icon: Users },
+        { title: 'Total Faculty', value: loadingUsers ? '...' : totalFaculty.toString(), icon: Users },
+        { title: 'New Applications', value: loadingApplications ? '...' : (applications?.filter(a => a.status === 'submitted').length || 0).toString(), icon: FileText },
+        { title: 'Pending Requests', value: loadingRequests ? '...' : (pendingRequests?.length || 0).toString(), icon: GitPullRequest },
     ];
 
   return (
@@ -110,9 +122,6 @@ export default function Dashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{card.value}</div>
-                  <p className="text-xs text-muted-foreground">
-                    {card.change}
-                  </p>
                 </CardContent>
               </Card>
             ))}
@@ -166,32 +175,41 @@ export default function Dashboard() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Faculty Roster</CardTitle>
+            <CardTitle>Pending Timetable Requests</CardTitle>
             <CardDescription>
-              An overview of all faculty members.
+              Faculty requests awaiting your review.
             </CardDescription>
+             <Button asChild size="sm" className="ml-auto gap-1">
+              <Link href="/timetable-requests">
+                View All
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </Button>
           </CardHeader>
           <CardContent className="grid gap-4">
-            {loadingUsers ? (
+            {loadingRequests || loadingUsers ? (
                 <div className="flex items-center justify-center text-sm text-muted-foreground p-8"><Loader className="animate-spin" /></div>
-            ) : !facultyMembers || facultyMembers.length === 0 ? (
+            ) : !pendingRequests || pendingRequests.length === 0 ? (
                 <div className="flex items-center justify-center text-sm text-muted-foreground p-8">
-                No faculty members found.
+                No pending requests.
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {facultyMembers.map(faculty => (
-                        <div key={faculty.uid} className="flex items-center gap-4">
-                            <Avatar className="h-9 w-9">
-                                <AvatarImage src={faculty.photoURL} alt="Avatar" />
-                                <AvatarFallback>{faculty.displayName?.charAt(0) || 'F'}</AvatarFallback>
-                            </Avatar>
-                            <div className="grid gap-1 text-sm">
-                                <p className="font-medium">{faculty.displayName}</p>
-                                <p className="text-xs text-muted-foreground">{faculty.email}</p>
+                    {pendingRequests.map(request => {
+                        const faculty = facultyMap.get(request.by);
+                        return (
+                            <div key={request.id} className="flex items-center gap-4">
+                                <Avatar className="h-9 w-9">
+                                    <AvatarImage src={faculty?.photoURL} alt="Avatar" />
+                                    <AvatarFallback>{faculty?.displayName?.charAt(0) || 'F'}</AvatarFallback>
+                                </Avatar>
+                                <div className="grid gap-1 text-sm">
+                                    <p className="font-medium">{faculty?.displayName}</p>
+                                    <p className="text-xs text-muted-foreground">{request.preferredSlots.join(', ')}</p>
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        )
+                    })}
                 </div>
             )}
           </CardContent>
