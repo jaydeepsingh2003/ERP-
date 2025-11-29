@@ -55,6 +55,7 @@ const adminNavItems = [
     { href: "/admissions", icon: FileText, label: "Admissions" },
     { href: "/courses", icon: BookOpen, label: "Courses" },
     { href: "/rooms", icon: Building, label: "Rooms" },
+    { href: "/faculty", icon: Users, label: "Faculty" },
     { href: "/students/enrollments", icon: Users, label: "Student Enrollments" },
     { href: "/attendance", icon: CheckSquare, label: "Attendance Analytics" },
     { href: "/attendance/anomaly-detection", icon: ShieldAlert, label: "Anomaly Detection" },
