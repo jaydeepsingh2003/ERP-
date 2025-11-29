@@ -12,25 +12,25 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
+import { useFirebase, useQuery, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 
 export default function StudentEnrollmentsPage() {
-    const { firestore } = useFirebase();
+    const { firestore, user } = useFirebase();
     const { toast } = useToast();
     const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
     const [students, setStudents] = React.useState<any[]>([]);
     const [isLoadingStudents, setIsLoadingStudents] = React.useState(false);
-
-    // 1. Fetch all courses for the dropdown
-    const coursesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'courses');
-    }, [firestore]);
-    const { data: allCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+    
+    // 1. Fetch faculty's courses
+    const facultyCoursesQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'courses'), where('facultyId', '==', user.uid));
+    }, [firestore, user]);
+    const { data: myCourses, isLoading: isLoadingCourses } = useQuery(facultyCoursesQuery);
 
 
     React.useEffect(() => {
@@ -40,7 +40,7 @@ export default function StudentEnrollmentsPage() {
                 return;
             };
 
-            const selectedCourse = allCourses?.find(c => c.id === selectedCourseId);
+            const selectedCourse = myCourses?.find(c => c.id === selectedCourseId);
             if (!selectedCourse || !selectedCourse.program) {
                 toast({ variant: 'destructive', title: 'Error', description: 'Selected course does not have a program assigned.' });
                 setStudents([]);
@@ -79,7 +79,7 @@ export default function StudentEnrollmentsPage() {
         };
 
         fetchStudents();
-    }, [selectedCourseId, firestore, toast, allCourses]);
+    }, [selectedCourseId, firestore, toast, myCourses]);
 
 
   return (
@@ -90,19 +90,19 @@ export default function StudentEnrollmentsPage() {
       <Card>
           <CardHeader>
             <CardTitle>Course Roster</CardTitle>
-            <CardDescription>Select a course to view the list of enrolled students based on their program.</CardDescription>
+            <CardDescription>Select one of your courses to view the list of enrolled students based on their program.</CardDescription>
             <div className="pt-4">
                 <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingCourses}>
                     <SelectTrigger className="w-full md:w-[320px]">
-                        <SelectValue placeholder={isLoadingCourses ? "Loading courses..." : "Select a Course"} />
+                        <SelectValue placeholder={isLoadingCourses ? "Loading your courses..." : "Select a Course"} />
                     </SelectTrigger>
                     <SelectContent>
                         {isLoadingCourses ? (
                             <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
-                        ) : allCourses?.length === 0 ? (
-                            <SelectItem value="none" disabled>No courses available</SelectItem>
+                        ) : myCourses?.length === 0 ? (
+                            <SelectItem value="none" disabled>No courses assigned to you</SelectItem>
                         ) : (
-                            allCourses?.map(course => (
+                            myCourses?.map(course => (
                                 <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
                             ))
                         )}

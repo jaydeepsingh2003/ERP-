@@ -20,7 +20,8 @@ import {
   BookOpen,
   User,
   ClipboardPenLine,
-  ShieldAlert
+  ShieldAlert,
+  ClipboardCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,8 +69,9 @@ const studentNavItems = [
 
 const facultyNavItems = [
     { href: "/faculty/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/faculty/courses", icon: BookOpen, label: "My Courses" },
+    { href: "/faculty/courses", icon: BookOpen, label: "Student Enrollments" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
+    { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
