@@ -71,7 +71,16 @@ export function MultiSelect({
                     }}
                   >
                     {label}
-                    <button
+                    <div
+                        role="button"
+                        aria-label={`Remove ${label}`}
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                            if(e.key === 'Enter' || e.key === ' ') {
+                                e.stopPropagation();
+                                handleUnselect(item);
+                            }
+                        }}
                         className="ml-1 ring-offset-background rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                         onClick={(e) => {
                             e.stopPropagation();
@@ -79,7 +88,7 @@ export function MultiSelect({
                         }}
                     >
                         <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                    </button>
+                    </div>
                   </Badge>
                 )
               })
