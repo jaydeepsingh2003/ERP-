@@ -11,21 +11,419 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Sparkles } from 'lucide-react';
+import { Loader, Sparkles, PlusCircle, MoreHorizontal, Edit, Trash, X } from 'lucide-react';
 import { adjustSchedule, AdjustScheduleOutput } from '@/ai/flows/ai-dynamic-schedule-adjustment';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { CalendarIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   draft: 'secondary',
   published: 'default',
   archived: 'outline',
 };
+
+const blockSchema = z.object({
+  type: z.enum(['regular', 'exam']),
+  dateRange: z.object({
+      from: z.date(),
+      to: z.date(),
+  }),
+  slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })),
+  status: z.enum(['draft', 'published', 'archived']),
+  roomAssignments: z.record(z.string()).optional(),
+});
+
+type BlockFormValues = z.infer<typeof blockSchema>;
+
+
+function BlockFormFields({ control }: { control: any }) {
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "slots",
+  });
+  
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4">
+        <FormField
+            control={control}
+            name="type"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Block Type</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                        <SelectItem value="regular">Regular Classes</SelectItem>
+                        <SelectItem value="exam">Exams</SelectItem>
+                    </SelectContent>
+                </Select>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+        <FormField
+            control={control}
+            name="status"
+            render={({ field }) => (
+            <FormItem>
+                <FormLabel>Status</FormLabel>
+                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="published">Published</SelectItem>
+                        <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                </Select>
+                <FormMessage />
+            </FormItem>
+            )}
+        />
+      </div>
+      <FormField
+        control={control}
+        name="dateRange"
+        render={({ field }) => (
+          <FormItem className="flex flex-col">
+            <FormLabel>Date range</FormLabel>
+            <Popover>
+              <PopoverTrigger asChild>
+                <FormControl>
+                  <Button
+                    variant={"outline"}
+                    className={cn(
+                      "w-full pl-3 text-left font-normal",
+                      !field.value && "text-muted-foreground"
+                    )}
+                  >
+                    {field.value?.from ? (
+                      field.value.to ? (
+                        <>
+                          {format(field.value.from, "LLL dd, y")} -{" "}
+                          {format(field.value.to, "LLL dd, y")}
+                        </>
+                      ) : (
+                        format(field.value.from, "LLL dd, y")
+                      )
+                    ) : (
+                      <span>Pick a date</span>
+                    )}
+                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                  </Button>
+                </FormControl>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="range"
+                  selected={{from: field.value.from, to: field.value.to}}
+                  onSelect={(range) => field.onChange({from: range?.from, to: range?.to})}
+                  numberOfMonths={2}
+                />
+              </PopoverContent>
+            </Popover>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <div>
+        <FormLabel>Time Slots</FormLabel>
+        <div className="space-y-2 mt-2">
+           {fields.map((field, index) => (
+             <div key={field.id} className="flex items-center gap-2">
+                <FormField
+                  control={control}
+                  name={`slots.${index}.value`}
+                  render={({ field }) => (
+                     <FormItem className="flex-1">
+                        <FormControl>
+                          <Input placeholder="e.g., 09:00-10:00" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                  <X className="h-4 w-4" />
+                </Button>
+             </div>
+           ))}
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => append({ value: "" })}
+            >
+                Add Slot
+            </Button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function AddBlockDialog() {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    
+    const form = useForm<BlockFormValues>({
+        resolver: zodResolver(blockSchema),
+        defaultValues: {
+            type: "regular",
+            slots: [],
+            status: "draft",
+        },
+    });
+
+    const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
+        if (!firestore) return;
+
+        const blockData = {
+            ...data,
+            dateRange: {
+                start: data.dateRange.from,
+                end: data.dateRange.to
+            },
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        };
+
+        const blocksRef = collection(firestore, 'blocks');
+        addDoc(blocksRef, blockData).catch((error) => {
+            const permissionError = new FirestorePermissionError({
+                path: blocksRef.path,
+                operation: 'create',
+                requestResourceData: blockData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+
+        toast({ title: "Block Created", description: "The new scheduling block has been added."});
+        form.reset();
+        setOpen(false);
+    }
+    
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button><PlusCircle className="mr-2 h-4 w-4" /> Add New Block</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add New Scheduling Block</DialogTitle>
+                    <DialogDescription>Fill in the details for the new block.</DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <BlockFormFields control={form.control} />
+                        <DialogFooter>
+                            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Adding...' : 'Add Block'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function EditBlockDialog({ block }: { block: any }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+
+    const form = useForm<BlockFormValues>({
+        resolver: zodResolver(blockSchema),
+        defaultValues: {
+            ...block,
+            dateRange: {
+                from: block.dateRange.start.toDate(),
+                to: block.dateRange.end.toDate(),
+            },
+            slots: block.slots.map((s: string) => ({ value: s })),
+        },
+    });
+
+    const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
+        if (!firestore) return;
+
+        const blockRef = doc(firestore, 'blocks', block.id);
+        const updatedData = {
+            ...data,
+            dateRange: {
+                start: data.dateRange.from,
+                end: data.dateRange.to
+            },
+            slots: data.slots.map(s => s.value), // Convert back to array of strings
+            updatedAt: serverTimestamp(),
+        };
+
+        updateDoc(blockRef, updatedData).catch((error) => {
+            const permissionError = new FirestorePermissionError({
+                path: blockRef.path,
+                operation: 'update',
+                requestResourceData: updatedData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+
+        toast({ title: "Block Updated", description: "The scheduling block has been updated." });
+        setOpen(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                <DialogTrigger asChild>
+                    <button className="w-full text-left flex items-center">
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit
+                    </button>
+                </DialogTrigger>
+            </DropdownMenuItem>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Block</DialogTitle>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <BlockFormFields control={form.control} />
+                        <DialogFooter>
+                            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function DeleteBlockDialog({ block }: { block: any }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+
+    const handleDelete = async () => {
+        if (!firestore) return;
+        const blockRef = doc(firestore, 'blocks', block.id);
+        
+        deleteDoc(blockRef).catch((error) => {
+            const permissionError = new FirestorePermissionError({
+                path: blockRef.path,
+                operation: 'delete',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+
+        toast({
+            variant: "destructive",
+            title: "Block Deleted",
+            description: `The block has been permanently deleted.`
+        });
+    }
+
+    return (
+         <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                    <Trash className="mr-2 h-4 w-4" /> Delete
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>This action cannot be undone. This will permanently delete the scheduling block.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Yes, delete block</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+function BlockRow({ block }: { block: any }) {
+    return (
+        <TableRow>
+            <TableCell className="font-medium capitalize">{block.type}</TableCell>
+            <TableCell>
+                {block.dateRange?.start?.toDate ? format(block.dateRange.start.toDate(), 'PPP') : 'N/A'} - {block.dateRange?.end?.toDate ? format(block.dateRange.end.toDate(), 'PPP') : 'N/A'}
+            </TableCell>
+            <TableCell>
+                <Badge variant={statusVariant[block.status] || 'secondary'} className="capitalize">{block.status}</Badge>
+            </TableCell>
+            <TableCell>
+                {block.roomAssignments ? Object.keys(block.roomAssignments).length : 0}
+            </TableCell>
+            <TableCell className="text-right">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <EditBlockDialog block={block} />
+                        <DropdownMenuSeparator />
+                        <DeleteBlockDialog block={block} />
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </TableCell>
+        </TableRow>
+    );
+}
 
 export default function BlockAllocationPage() {
     const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -67,7 +465,10 @@ export default function BlockAllocationPage() {
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Block Allocation</h1>
-        <Button onClick={() => setIsDialogOpen(true)} disabled={isLoadingBlocks}><Sparkles className="mr-2 h-4 w-4" /> Dynamically Adjust</Button>
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={isLoadingBlocks}><Sparkles className="mr-2 h-4 w-4" /> Dynamically Adjust</Button>
+            <AddBlockDialog />
+        </div>
       </div>
       <Card>
         <CardHeader>
@@ -82,35 +483,25 @@ export default function BlockAllocationPage() {
                 <TableHead>Date Range</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Rooms Assigned</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoadingBlocks ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center h-24">
+                  <TableCell colSpan={5} className="text-center h-24">
                     <Loader className="mx-auto animate-spin" />
                   </TableCell>
                 </TableRow>
               ) : !blocks || blocks.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center">
+                  <TableCell colSpan={5} className="text-center">
                     No scheduling blocks have been created.
                   </TableCell>
                 </TableRow>
               ) : (
                 blocks.map((block) => (
-                  <TableRow key={block.id}>
-                    <TableCell className="font-medium capitalize">{block.type}</TableCell>
-                    <TableCell>
-                        {block.dateRange?.start?.toDate ? format(block.dateRange.start.toDate(), 'PPP') : 'N/A'} - {block.dateRange?.end?.toDate ? format(block.dateRange.end.toDate(), 'PPP') : 'N/A'}
-                    </TableCell>
-                    <TableCell>
-                        <Badge variant={statusVariant[block.status] || 'secondary'} className="capitalize">{block.status}</Badge>
-                    </TableCell>
-                    <TableCell>
-                        {block.roomAssignments ? Object.keys(block.roomAssignments).length : 0}
-                    </TableCell>
-                  </TableRow>
+                  <BlockRow key={block.id} block={block} />
                 ))
               )}
             </TableBody>
