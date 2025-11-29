@@ -42,7 +42,7 @@ const requestSchema = z.object({
 
 type RequestFormValues = z.infer<typeof requestSchema>;
 
-function RequestForm({ courses }: { courses: any[] }) {
+function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingCourses: boolean }) {
   const { firestore, user } = useFirebase();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
@@ -90,7 +90,7 @@ function RequestForm({ courses }: { courses: any[] }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button disabled={isLoadingCourses}>
           <PlusCircle className="mr-2 h-4 w-4" /> New Timetable Request
         </Button>
       </DialogTrigger>
@@ -107,8 +107,8 @@ function RequestForm({ courses }: { courses: any[] }) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Course</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger></FormControl>
+                  <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingCourses}>
+                    <FormControl><SelectTrigger><SelectValue placeholder={isLoadingCourses ? 'Loading courses...' : 'Select a course'} /></SelectTrigger></FormControl>
                     <SelectContent>
                       {courses.map(course => (
                         <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
@@ -212,7 +212,7 @@ export default function FacultyTimetableRequestsPage() {
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">My Timetable Requests</h1>
-        <RequestForm courses={myCourses || []} />
+        <RequestForm courses={myCourses || []} isLoadingCourses={isLoadingCourses || isLoadingFacultyProfile} />
       </div>
       <Card>
         <CardHeader>

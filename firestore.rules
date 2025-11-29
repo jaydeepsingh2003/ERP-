@@ -338,5 +338,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
