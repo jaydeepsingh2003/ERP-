@@ -25,8 +25,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Loader, PlusCircle, X, CalendarClock } from 'lucide-react';
-import { useFirebase, useQuery, useMemoFirebase, useUser, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { useFirebase, useQuery, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { collection, addDoc, serverTimestamp, query, where, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -190,11 +190,18 @@ export default function FacultyTimetableRequestsPage() {
   }, [firestore, user]);
   const { data: requests, isLoading: isLoadingRequests } = useQuery(requestsQuery);
 
-  const coursesQuery = useMemoFirebase(() => {
+  const facultyProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'courses'), where('facultyId', '==', user.uid));
+    return doc(firestore, 'faculties', user.uid);
   }, [firestore, user]);
+  const { data: facultyProfile, isLoading: isLoadingFacultyProfile } = useDoc(facultyProfileRef);
+
+  const coursesQuery = useMemoFirebase(() => {
+      if (!firestore || !facultyProfile?.courses || facultyProfile.courses.length === 0) return null;
+      return query(collection(firestore, 'courses'), where('__name__', 'in', facultyProfile.courses));
+  }, [firestore, facultyProfile]);
   const { data: myCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+
 
   const courseMap = React.useMemo(() => {
     if (!myCourses) return new Map();
@@ -262,5 +269,3 @@ export default function FacultyTimetableRequestsPage() {
     </>
   );
 }
-
-    
