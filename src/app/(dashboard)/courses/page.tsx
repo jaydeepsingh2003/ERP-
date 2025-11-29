@@ -53,6 +53,7 @@ import { Textarea } from '@/components/ui/textarea';
 const cloSchema = z.object({
   code: z.string().min(1, 'CLO code is required'),
   description: z.string().min(1, 'CLO description is required'),
+  mappedPOs: z.array(z.string()).optional(),
 });
 
 const courseSchema = z.object({
@@ -66,7 +67,7 @@ const courseSchema = z.object({
 
 type CourseFormValues = z.infer<typeof courseSchema>;
 
-function CourseFormFields({ control, form }: { control: any, form: any}) {
+function CourseFormFields({ control }: { control: any }) {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "clo",
@@ -155,32 +156,36 @@ function CourseFormFields({ control, form }: { control: any, form: any}) {
         <FormLabel>Course Learning Outcomes (CLOs)</FormLabel>
         <div className="space-y-2 mt-2">
           {fields.map((field, index) => (
-            <div key={field.id} className="flex items-center gap-2 p-2 border rounded-md">
-              <FormField
-                control={control}
-                name={`clo.${index}.code`}
-                render={({ field }) => (
-                  <FormItem className="flex-grow">
-                    <FormControl>
-                      <Input placeholder={`CLO-${index + 1}`} {...field} />
-                    </FormControl>
-                     <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={control}
-                name={`clo.${index}.description`}
-                render={({ field }) => (
-                  <FormItem className="flex-grow-[3]">
-                    <FormControl>
-                      <Textarea placeholder="Describe the learning outcome..." {...field} className="h-10" />
-                    </FormControl>
-                     <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+            <div key={field.id} className="flex items-start gap-2 p-3 border rounded-lg bg-muted/50">
+              <div className="grid gap-2 flex-1">
+                <FormField
+                  control={control}
+                  name={`clo.${index}.code`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">CLO Code</FormLabel>
+                      <FormControl>
+                        <Input placeholder={`CLO-${index + 1}`} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={control}
+                  name={`clo.${index}.description`}
+                  render={({ field }) => (
+                    <FormItem>
+                       <FormLabel className="text-xs">Description</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Describe the learning outcome..." {...field} className="h-16" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <Button type="button" variant="ghost" size="icon" className="mt-6" onClick={() => remove(index)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -189,6 +194,7 @@ function CourseFormFields({ control, form }: { control: any, form: any}) {
             type="button"
             variant="outline"
             size="sm"
+            className="mt-2"
             onClick={() => append({ code: `CLO-${fields.length + 1}`, description: '' })}
           >
             Add CLO
@@ -250,7 +256,7 @@ function AddCourseDialog() {
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <CourseFormFields control={form.control} form={form} />
+            <CourseFormFields control={form.control} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -314,7 +320,7 @@ function EditCourseDialog({ course }: { course: any }) {
         </DialogHeader>
          <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-             <CourseFormFields control={form.control} form={form} />
+             <CourseFormFields control={form.control} />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>
