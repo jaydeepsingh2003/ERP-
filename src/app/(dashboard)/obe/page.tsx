@@ -13,6 +13,10 @@ import { predictAttendance, PredictAttendanceOutput } from '@/ai/ai-predictive-a
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { ComboBox } from '@/components/ui/combobox';
+
 
 const poData = [
   { name: 'PO1', attainment: 85 },
@@ -35,15 +39,27 @@ function PersonalizedLearningPathForm() {
   const [learningPath, setLearningPath] = React.useState<PersonalizedLearningPathOutput | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = React.useState<string>('');
+
+  const { firestore } = useFirebase();
+  const studentsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'users'), where('role', '==', 'student'));
+  }, [firestore]);
+  const { data: students, isLoading: isLoadingStudents } = useQuery(studentsQuery);
+
+  const studentOptions = React.useMemo(() => {
+    if (!students) return [];
+    return students.map(s => ({ value: s.uid, label: s.displayName || s.email }));
+  }, [students]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const studentId = formData.get('studentId') as string;
     const performanceData = formData.get('performanceData') as string;
     const learningStyle = formData.get('learningStyle') as string;
 
-    if (!studentId || !performanceData || !learningStyle) {
+    if (!selectedStudentId || !performanceData || !learningStyle) {
       setError("Please fill all fields.");
       return;
     }
@@ -53,7 +69,7 @@ function PersonalizedLearningPathForm() {
     setError(null);
     
     try {
-      const result = await getPersonalizedLearningPath({ studentId, performanceData, learningStyle });
+      const result = await getPersonalizedLearningPath({ studentId: selectedStudentId, performanceData, learningStyle });
       setLearningPath(result);
     } catch (e) {
       console.error(e);
@@ -65,10 +81,18 @@ function PersonalizedLearningPathForm() {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="grid md:grid-cols-3 gap-4">
+      <form onSubmit={handleSubmit} className="grid md:grid-cols-3 gap-4 items-end">
         <div className="space-y-2">
-          <Label htmlFor="studentId-lp">Student ID</Label>
-          <Input id="studentId-lp" name="studentId" placeholder="e.g., STU123" />
+          <Label htmlFor="studentId-lp">Student</Label>
+          <ComboBox
+            options={studentOptions}
+            value={selectedStudentId}
+            onChange={setSelectedStudentId}
+            placeholder="Select student..."
+            searchPlaceholder="Search students..."
+            noResultsText="No students found."
+            disabled={isLoadingStudents}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="performanceData-lp">Performance Data</Label>
@@ -88,7 +112,7 @@ function PersonalizedLearningPathForm() {
           </Select>
         </div>
         <div className="md:col-span-3">
-            <Button type="submit" disabled={isLoading}>
+            <Button type="submit" disabled={isLoading || isLoadingStudents}>
               {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : 'Generate Path'}
             </Button>
         </div>
@@ -99,7 +123,7 @@ function PersonalizedLearningPathForm() {
       {learningPath && (
           <Card className="bg-muted/50">
               <CardHeader>
-                  <CardTitle>Recommended Path</CardTitle>
+                  <CardTitle>Recommended Path for {studentOptions.find(s => s.value === selectedStudentId)?.label}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                   <div>
