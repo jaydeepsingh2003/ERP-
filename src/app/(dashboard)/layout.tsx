@@ -26,6 +26,7 @@ import {
   Building,
   GitPullRequest,
   CalendarClock,
+  Calendar as CalendarIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ const adminNavItems = [
     { href: "/obe-settings", icon: Settings, label: "OBE Settings" },
     { href: "/curriculum-analysis", icon: SearchCode, label: "Curriculum Analysis" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
+    { href: "/timetable", icon: CalendarIcon, label: "Timetable" },
     { href: "/timetable-requests", icon: GitPullRequest, label: "Timetable Requests" },
     { href: "/notifications", icon: Bell, label: "Notifications" },
 ];
