@@ -1,5 +1,3 @@
-// This file implements the Genkit flow for dynamic schedule adjustments based on real-time resource availability and student feedback.
-
 'use server';
 
 /**
@@ -51,13 +49,13 @@ const prompt = ai.definePrompt({
   Based on this information, adjust the schedule to optimize resource utilization and minimize scheduling conflicts. Provide a reasoning for the adjustments made.
 
   Current Schedule:
-  {{currentSchedule}}
+  {{{currentSchedule}}}
 
   Resource Availability:
-  {{resourceAvailability}}
+  {{{resourceAvailability}}}
 
   Student Feedback:
-  {{studentFeedback}}
+  {{{studentFeedback}}}
 
   Return the adjusted schedule and your reasoning in JSON format adhering to the AdjustScheduleOutputSchema. Make sure to return valid JSON.
   `,
