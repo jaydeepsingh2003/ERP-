@@ -11,7 +11,7 @@ import { Loader, Sparkles } from 'lucide-react';
 import { getPersonalizedLearningPath, PersonalizedLearningPathOutput } from '@/ai/flows/ai-personalized-learning-paths';
 import { predictAttendance, PredictAttendanceOutput } from '@/ai/ai-predictive-attendance';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
@@ -36,7 +36,8 @@ const learningStylesData = [
 ];
 const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
 
-function PersonalizedLearningPathForm() {
+function PersonalizedLearningPathDialog() {
+  const [open, setOpen] = React.useState(false);
   const [learningPath, setLearningPath] = React.useState<PersonalizedLearningPathOutput | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -79,88 +80,104 @@ function PersonalizedLearningPathForm() {
       setIsLoading(false);
     }
   };
+  
+  const resetState = () => {
+    setLearningPath(null);
+    setError(null);
+    setIsLoading(false);
+    setSelectedStudentId('');
+  }
 
   return (
-    <div className="grid md:grid-cols-2 gap-6 items-start">
-      <Card>
-        <CardHeader>
-          <CardTitle>Student Details</CardTitle>
-          <CardDescription>Provide the student's information to generate a path.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+    <Dialog open={open} onOpenChange={(isOpen) => { setOpen(isOpen); if (!isOpen) resetState(); }}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Sparkles className="mr-2 h-4 w-4" /> Generate Learning Path
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Personalized Learning Path Generator</DialogTitle>
+          <DialogDescription>
+            Provide student details to generate a custom learning path with AI.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid md:grid-cols-2 gap-6 py-4 items-start">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-              <Label htmlFor="studentId-lp">Student</Label>
-              <ComboBox
-                  options={studentOptions}
-                  value={selectedStudentId}
-                  onChange={setSelectedStudentId}
-                  placeholder="Select student..."
-                  searchPlaceholder="Search students..."
-                  noResultsText="No students found."
-                  disabled={isLoadingStudents}
-              />
+                <Label htmlFor="studentId-lp">Student</Label>
+                <ComboBox
+                    options={studentOptions}
+                    value={selectedStudentId}
+                    onChange={setSelectedStudentId}
+                    placeholder="Select student..."
+                    searchPlaceholder="Search students..."
+                    noResultsText="No students found."
+                    disabled={isLoadingStudents || isLoading}
+                />
               </div>
               <div className="space-y-2">
-              <Label htmlFor="performanceData-lp">Performance Data</Label>
-              <Input id="performanceData-lp" name="performanceData" placeholder="e.g., Low in Math, High in Arts" />
+                <Label htmlFor="performanceData-lp">Performance Data</Label>
+                <Input id="performanceData-lp" name="performanceData" placeholder="e.g., Low in Math, High in Arts" disabled={isLoading} />
               </div>
               <div className="space-y-2">
-              <Label htmlFor="learningStyle-lp">Learning Style</Label>
-              <Select name="learningStyle">
-                  <SelectTrigger>
-                      <SelectValue placeholder="Select style" />
-                  </SelectTrigger>
-                  <SelectContent>
-                      <SelectItem value="visual">Visual</SelectItem>
-                      <SelectItem value="auditory">Auditory</SelectItem>
-                      <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
-                  </SelectContent>
-              </Select>
+                <Label htmlFor="learningStyle-lp">Learning Style</Label>
+                <Select name="learningStyle" disabled={isLoading}>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select style" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="visual">Visual</SelectItem>
+                        <SelectItem value="auditory">Auditory</SelectItem>
+                        <SelectItem value="kinesthetic">Kinesthetic</SelectItem>
+                    </SelectContent>
+                </Select>
               </div>
               <div>
                   <Button type="submit" disabled={isLoading || isLoadingStudents}>
-                  {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Path</>}
+                  {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : 'Generate Path'}
                   </Button>
               </div>
-          </form>
-        </CardContent>
-      </Card>
-      
-      <Card className="bg-muted/50 h-full flex flex-col">
-        <CardHeader>
-            <CardTitle>AI Generated Path</CardTitle>
-            <CardDescription>The recommended learning path will appear here.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex-grow flex flex-col">
-            {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-            {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
-            {learningPath && (
-                <ScrollArea className="flex-grow">
-                    <div className="space-y-4 pr-4">
-                        <div>
-                            <h4 className="font-semibold">Path for {studentOptions.find(s => s.value === selectedStudentId)?.label}</h4>
-                            <p className="text-muted-foreground text-sm">{learningPath.recommendedPath}</p>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold">Reasoning</h4>
-                            <p className="text-muted-foreground text-sm">{learningPath.reasoning}</p>
-                        </div>
-                    </div>
-                </ScrollArea>
-            )}
-             {!learningPath && !isLoading && !error && (
-                <div className="flex justify-center items-center flex-grow text-muted-foreground">
-                    Results will be displayed here.
-                </div>
-            )}
-        </CardContent>
-    </Card>
-    </div>
+            </form>
+            <Card className="bg-muted/50 h-full flex flex-col min-h-[300px]">
+              <CardHeader>
+                  <CardTitle className="text-base">AI Generated Path</CardTitle>
+              </CardHeader>
+              <CardContent className="flex-grow flex flex-col">
+                  {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                  {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
+                  {learningPath && (
+                      <ScrollArea className="flex-grow">
+                          <div className="space-y-4 pr-4">
+                              <div>
+                                  <h4 className="font-semibold">Path for {studentOptions.find(s => s.value === selectedStudentId)?.label}</h4>
+                                  <p className="text-muted-foreground text-sm">{learningPath.recommendedPath}</p>
+                              </div>
+                              <div>
+                                  <h4 className="font-semibold">Reasoning</h4>
+                                  <p className="text-muted-foreground text-sm">{learningPath.reasoning}</p>
+                              </div>
+                          </div>
+                      </ScrollArea>
+                  )}
+                  {!learningPath && !isLoading && !error && (
+                      <div className="flex justify-center items-center flex-grow text-muted-foreground text-sm">
+                          Results will appear here.
+                      </div>
+                  )}
+              </CardContent>
+            </Card>
+        </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function PredictiveAttendanceForm() {
+function PredictiveAttendanceDialog() {
+  const [open, setOpen] = React.useState(false);
   const [prediction, setPrediction] = React.useState<PredictAttendanceOutput | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -192,70 +209,84 @@ function PredictiveAttendanceForm() {
     }
   };
 
+  const resetState = () => {
+    setPrediction(null);
+    setError(null);
+    setIsLoading(false);
+  }
+
   return (
-    <div className="grid md:grid-cols-2 gap-6 items-start">
-      <Card>
-        <CardHeader>
-          <CardTitle>Prediction Inputs</CardTitle>
-          <CardDescription>Provide historical data to predict future attendance.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <Dialog open={open} onOpenChange={(isOpen) => { setOpen(isOpen); if (!isOpen) resetState(); }}>
+       <DialogTrigger asChild>
+        <Button variant="outline">
+          <Sparkles className="mr-2 h-4 w-4" /> Predict Attendance
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Predictive Attendance Analytics</DialogTitle>
+          <DialogDescription>
+            Provide historical data to predict a student's future attendance and identify risks.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid md:grid-cols-2 gap-6 py-4 items-start">
           <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
+            <div className="space-y-2">
               <Label htmlFor="studentId-pa">Student ID</Label>
-              <Input id="studentId-pa" name="studentId" placeholder="e.g., STU123" />
-              </div>
-              <div className="space-y-2">
+              <Input id="studentId-pa" name="studentId" placeholder="e.g., STU123" disabled={isLoading} />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="courseId-pa">Course ID</Label>
-              <Input id="courseId-pa" name="courseId" placeholder="e.g., CS101" />
-              </div>
-              <div className="space-y-2">
+              <Input id="courseId-pa" name="courseId" placeholder="e.g., CS101" disabled={isLoading} />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="attendanceRecords-pa">Historical Attendance Records</Label>
-              <Textarea id="attendanceRecords-pa" name="attendanceRecords" placeholder='e.g., {"2024-08-01": "Present", "2024-08-03": "Absent"}' />
-              </div>
-              <div>
-                  <Button type="submit" disabled={isLoading}>
-                  {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : <><Sparkles className="mr-2 h-4 w-4" /> Predict Attendance</>}
-                  </Button>
-              </div>
+              <Textarea id="attendanceRecords-pa" name="attendanceRecords" placeholder='e.g., {"2024-08-01": "Present", "2024-08-03": "Absent"}' disabled={isLoading} />
+            </div>
+            <div>
+              <Button type="submit" disabled={isLoading}>
+                {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Predicting...</> : 'Predict Attendance'}
+              </Button>
+            </div>
           </form>
-        </CardContent>
-      </Card>
-      
-      <Card className="bg-muted/50 h-full flex flex-col">
-        <CardHeader>
-            <CardTitle>Prediction Result</CardTitle>
-            <CardDescription>The attendance prediction will appear here.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex-grow flex flex-col">
-            {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-            {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
-            {prediction && (
+          <Card className="bg-muted/50 h-full flex flex-col min-h-[300px]">
+            <CardHeader>
+              <CardTitle className="text-base">Prediction Result</CardTitle>
+            </CardHeader>
+            <CardContent className="flex-grow flex flex-col">
+              {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+              {isLoading && <div className="flex justify-center items-center flex-grow"><Loader className="animate-spin" /></div>}
+              {prediction && (
                 <ScrollArea className="flex-grow">
-                    <div className="space-y-4 pr-4">
-                        <div>
-                            <h4 className="font-semibold">Predicted Rate</h4>
-                            <p className="text-2xl font-bold text-primary">{(prediction.predictedAttendanceRate * 100).toFixed(1)}%</p>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold">Risk Factors</h4>
-                            <p className="text-muted-foreground text-sm">{prediction.riskFactors}</p>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold">Recommendations for Faculty</h4>
-                            <p className="text-muted-foreground text-sm">{prediction.recommendations}</p>
-                        </div>
+                  <div className="space-y-4 pr-4">
+                    <div>
+                      <h4 className="font-semibold">Predicted Rate</h4>
+                      <p className="text-2xl font-bold text-primary">{(prediction.predictedAttendanceRate * 100).toFixed(1)}%</p>
                     </div>
+                    <div>
+                      <h4 className="font-semibold">Risk Factors</h4>
+                      <p className="text-muted-foreground text-sm">{prediction.riskFactors}</p>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold">Recommendations for Faculty</h4>
+                      <p className="text-muted-foreground text-sm">{prediction.recommendations}</p>
+                    </div>
+                  </div>
                 </ScrollArea>
-            )}
-             {!prediction && !isLoading && !error && (
-                <div className="flex justify-center items-center flex-grow text-muted-foreground">
-                    Results will be displayed here.
+              )}
+              {!prediction && !isLoading && !error && (
+                <div className="flex justify-center items-center flex-grow text-muted-foreground text-sm">
+                  Results will appear here.
                 </div>
-            )}
-        </CardContent>
-    </Card>
-    </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -310,19 +341,9 @@ export default function ObePage() {
             <CardTitle className="flex items-center gap-2"><Sparkles className="text-primary"/> AI Student Analytics</CardTitle>
             <CardDescription>Generate personalized learning paths and predict student attendance.</CardDescription>
           </CardHeader>
-          <CardContent>
-             <Tabs defaultValue="learning-path">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="learning-path">Personalized Learning Paths</TabsTrigger>
-                    <TabsTrigger value="predictive-attendance">Predictive Attendance</TabsTrigger>
-                </TabsList>
-                <TabsContent value="learning-path" className="pt-6">
-                    <PersonalizedLearningPathForm />
-                </TabsContent>
-                <TabsContent value="predictive-attendance" className="pt-6">
-                    <PredictiveAttendanceForm />
-                </TabsContent>
-            </Tabs>
+          <CardContent className="flex flex-col sm:flex-row gap-4">
+             <PersonalizedLearningPathDialog />
+             <PredictiveAttendanceDialog />
           </CardContent>
         </Card>
       </div>
