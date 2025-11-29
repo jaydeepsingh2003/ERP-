@@ -11,8 +11,9 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Sparkles, PlusCircle, MoreHorizontal, Edit, Trash, X } from 'lucide-react';
+import { Loader, Sparkles, PlusCircle, MoreHorizontal, Edit, Trash, X, ShieldAlert } from 'lucide-react';
 import { adjustSchedule, AdjustScheduleOutput } from '@/ai/flows/ai-dynamic-schedule-adjustment';
+import { detectScheduleConflicts, DetectScheduleConflictsOutput } from '@/ai/flows/ai-schedule-conflict-detection';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -574,6 +575,8 @@ export default function BlockAllocationPage() {
     const [isLoading, setIsLoading] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const [aiResult, setAiResult] = React.useState<AdjustScheduleOutput | null>(null);
+    const [conflictResult, setConflictResult] = React.useState<DetectScheduleConflictsOutput | null>(null);
+    const [isCheckingConflicts, setIsCheckingConflicts] = React.useState(false);
 
     const { firestore } = useFirebase();
 
@@ -596,6 +599,7 @@ export default function BlockAllocationPage() {
         setIsLoading(true);
         setError(null);
         setAiResult(null);
+        setConflictResult(null);
 
         const input = {
             currentSchedule: JSON.stringify(blocks, null, 2),
@@ -614,6 +618,27 @@ export default function BlockAllocationPage() {
         }
     };
     
+     const handleConflictCheck = async () => {
+        setIsCheckingConflicts(true);
+        setError(null);
+        setAiResult(null);
+        setConflictResult(null);
+
+        try {
+            const result = await detectScheduleConflicts({
+                blocks: JSON.stringify(blocks?.filter(b => b.status === 'published') || [], null, 2),
+                rooms: JSON.stringify(rooms || [], null, 2),
+                courses: JSON.stringify(courses || [], null, 2)
+            });
+            setConflictResult(result);
+        } catch (e) {
+            console.error(e);
+            setError("Failed to run conflict detection. Please try again.");
+        } finally {
+            setIsCheckingConflicts(false);
+        }
+    };
+
     const allDataIsLoading = isLoadingBlocks || isLoadingCourses || isLoadingRooms;
     const coursesData = courses || [];
     const roomsData = rooms || [];
@@ -623,7 +648,7 @@ export default function BlockAllocationPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold md:text-2xl">Block Allocation</h1>
         <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={allDataIsLoading}><Sparkles className="mr-2 h-4 w-4" /> Dynamically Adjust</Button>
+            <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={allDataIsLoading}><Sparkles className="mr-2 h-4 w-4" /> AI Tools</Button>
             <AddBlockDialog courses={coursesData} rooms={roomsData} />
         </div>
       </div>
@@ -649,65 +674,100 @@ export default function BlockAllocationPage() {
         </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent className="sm:max-w-4xl">
             <DialogHeader>
-                <DialogTitle>AI Dynamic Schedule Adjustment</DialogTitle>
+                <DialogTitle>AI Scheduling Tools</DialogTitle>
                 <DialogDescription>
-                    Adjust schedules based on real-time resource availability and student feedback.
+                    Use AI to dynamically adjust schedules or detect conflicts in the current plan.
                 </DialogDescription>
             </DialogHeader>
-            <div className="grid md:grid-cols-2 gap-4 py-4">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-base">Current Data</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4 text-xs">
-                        <div>
-                            <h4 className="font-semibold mb-1">Current Blocks</h4>
-                            <Textarea readOnly value={JSON.stringify(blocks || [], null, 2)} className="h-32 font-mono" />
-                        </div>
-                        <div>
-                            <h4 className="font-semibold mb-1">Room Data</h4>
-                            <Textarea readOnly value={JSON.stringify(rooms || [], null, 2)} className="h-20 font-mono" />
-                        </div>
-                        <div>
-                            <h4 className="font-semibold mb-1">Student Feedback (Placeholder)</h4>
-                            <Textarea readOnly defaultValue={'{\n  "CS101": "Feedback suggests class is too early."\n}'} className="h-20 font-mono" />
-                        </div>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary"/> AI Suggestions</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <Button onClick={handleAdjustSchedule} disabled={isLoading || allDataIsLoading} className="mb-4 w-full">
-                            {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Analyzing...</> : "Generate Adjusted Schedule"}
-                        </Button>
-                        {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
-                        {aiResult && (
-                            <div className="space-y-4 text-xs">
+            <Tabs defaultValue="adjust" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="adjust">Dynamic Adjustment</TabsTrigger>
+                    <TabsTrigger value="conflict">Conflict Detection</TabsTrigger>
+                </TabsList>
+                <TabsContent value="adjust">
+                     <div className="grid md:grid-cols-2 gap-4 py-4">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-base">Current Data</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4 text-xs">
                                 <div>
-                                    <h4 className="font-semibold mb-1">Adjusted Schedule</h4>
-                                    <Textarea readOnly value={aiResult.adjustedSchedule} className="h-32 font-mono"/>
+                                    <h4 className="font-semibold mb-1">Current Blocks</h4>
+                                    <Textarea readOnly value={JSON.stringify(blocks || [], null, 2)} className="h-32 font-mono" />
                                 </div>
-                                 <div>
-                                    <h4 className="font-semibold mb-1">Reasoning</h4>
-                                    <p className="text-muted-foreground bg-muted p-2 rounded-md">{aiResult.reasoning}</p>
+                                <div>
+                                    <h4 className="font-semibold mb-1">Room Data</h4>
+                                    <Textarea readOnly value={JSON.stringify(rooms || [], null, 2)} className="h-20 font-mono" />
                                 </div>
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
+                                <div>
+                                    <h4 className="font-semibold mb-1">Student Feedback (Placeholder)</h4>
+                                    <Textarea readOnly defaultValue={'{\n  "CS101": "Feedback suggests class is too early."\n}'} className="h-20 font-mono" />
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary"/> AI Suggestions</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Button onClick={handleAdjustSchedule} disabled={isLoading || allDataIsLoading} className="mb-4 w-full">
+                                    {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Analyzing...</> : "Generate Adjusted Schedule"}
+                                </Button>
+                                {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                                {aiResult && (
+                                    <div className="space-y-4 text-xs">
+                                        <div>
+                                            <h4 className="font-semibold mb-1">Adjusted Schedule</h4>
+                                            <Textarea readOnly value={aiResult.adjustedSchedule} className="h-32 font-mono"/>
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold mb-1">Reasoning</h4>
+                                            <p className="text-muted-foreground bg-muted p-2 rounded-md">{aiResult.reasoning}</p>
+                                        </div>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </TabsContent>
+                 <TabsContent value="conflict">
+                   <div className="pt-4">
+                     <Button onClick={handleConflictCheck} disabled={isCheckingConflicts || allDataIsLoading} className="w-full">
+                        {isCheckingConflicts ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Checking...</> : <><ShieldAlert className="mr-2 h-4 w-4"/> Check for Conflicts</>}
+                     </Button>
+                     {error && <Alert variant="destructive" className="mt-4"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+                     {conflictResult && (
+                        <Card className="mt-4">
+                            <CardHeader>
+                                <CardTitle className={cn("text-base", conflictResult.hasConflicts && "text-destructive")}>{conflictResult.summary}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {conflictResult.conflicts.length > 0 ? (
+                                    <ul className="space-y-3">
+                                        {conflictResult.conflicts.map((conflict, index) => (
+                                            <li key={index} className="border-l-4 border-destructive pl-3">
+                                                <p className="font-semibold">{conflict.type}</p>
+                                                <p className="text-sm text-muted-foreground">{conflict.details}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-sm text-green-600">No scheduling conflicts were found in the published blocks.</p>
+                                )}
+                            </CardContent>
+                        </Card>
+                     )}
+                   </div>
+                </TabsContent>
+            </Tabs>
             <DialogFooter>
                 <Button variant="secondary" onClick={() => setIsDialogOpen(false)}>Close</Button>
-                <Button disabled={!aiResult}>Apply Adjustments</Button>
+                {aiResult && <Button disabled={!aiResult}>Apply Adjustments</Button>}
             </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   );
 }
-
-    
