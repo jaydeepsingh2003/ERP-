@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Sparkles, AlertCircle, CheckCircle, PackageSearch } from 'lucide-react';
+import { Loader, Sparkles, AlertCircle, CheckCircle, PackageSearch, Redo } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { analyzeCurriculum, AnalyzeCurriculumOutput } from '@/ai/flows/ai-curriculum-gap-analysis';
@@ -116,7 +116,7 @@ export default function CurriculumAnalysisPage() {
                         </Card>
                          <Card>
                             <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><CheckCircle className="text-yellow-500"/> Identified Overlaps</CardTitle>
+                                <CardTitle className="flex items-center gap-2"><Redo className="text-yellow-500"/> Identified Overlaps</CardTitle>
                                 <CardDescription>Concepts or outcomes taught redundantly across multiple courses.</CardDescription>
                             </CardHeader>
                             <CardContent>
