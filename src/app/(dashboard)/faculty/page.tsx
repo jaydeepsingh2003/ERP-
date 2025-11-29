@@ -135,7 +135,7 @@ function AddFacultyDialog({ users, courses: allCourses }: { users: any[], course
             <DialogTrigger asChild>
                 <Button><UserPlus className="mr-2 h-4 w-4" /> Add New Faculty</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Add New Faculty</DialogTitle>
                     <DialogDescription>Promote an existing user to a faculty member.</DialogDescription>
@@ -286,7 +286,7 @@ function EditFacultyDialog({ faculty, courses: allCourses }: { faculty: any, cou
           <button className="w-full text-left flex items-center"><Edit className="mr-2 h-4 w-4" /> Edit Profile</button>
         </DialogTrigger>
       </DropdownMenuItem>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Edit Faculty Profile</DialogTitle>
           <DialogDescription>Update details for {faculty.displayName}.</DialogDescription>
