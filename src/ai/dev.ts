@@ -10,3 +10,4 @@ import '@/ai/flows/ai-application-review.ts';
 import '@/ai/flows/ai-dynamic-schedule-adjustment.ts';
 import '@/ai/ai-predictive-attendance.ts';
 import '@/ai/flows/ai-generate-assessment-questions.ts';
+import '@/ai/flows/ai-curriculum-gap-analysis.ts';

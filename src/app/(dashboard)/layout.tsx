@@ -22,6 +22,7 @@ import {
   ClipboardPenLine,
   ShieldAlert,
   ClipboardCheck,
+  SearchCode,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ const adminNavItems = [
     { href: "/attendance", icon: CheckSquare, label: "Attendance Analytics" },
     { href: "/attendance/anomaly-detection", icon: ShieldAlert, label: "Anomaly Detection" },
     { href: "/obe", icon: Target, label: "OBE" },
+    { href: "/curriculum-analysis", icon: SearchCode, label: "Curriculum Analysis" },
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
     { href: "/notifications", icon: Bell, label: "Notifications" },
 ];
