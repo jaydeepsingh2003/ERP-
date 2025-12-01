@@ -32,7 +32,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { generateAssessmentQuestions, GenerateAssessmentQuestionsOutput, GenerateAssessmentQuestionsInput } from '@/ai/flows/ai-generate-assessment-questions';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+const poData = [
+  { name: 'PO1', attainment: 88 },
+  { name: 'PO2', attainment: 78 },
+  { name: 'PO3', attainment: 92 },
+  { name: 'PO4', attainment: 81 },
+  { name: 'PO5', attainment: 65 },
+  { name: 'PO6', attainment: 89 },
+];
 
 function GenerateAssessmentDialog({ cloDescription, courseCode }: { cloDescription: string, courseCode: string }) {
   const { toast } = useToast();
@@ -211,6 +220,25 @@ export default function FacultyObePage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">My OBE Dashboard</h1>
       </div>
+      
+       <Card>
+          <CardHeader>
+            <CardTitle>Program Outcome (PO) Attainment</CardTitle>
+            <CardDescription>High-level attainment scores for your program outcomes. (Placeholder data)</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={poData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" />
+                <YAxis />
+                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
+                <Bar dataKey="attainment" fill="hsl(var(--primary))" name="Attainment %" />
+              </BarChart>
+            </ResponsiveContainer>
+             {poData.length === 0 && <p className="text-center text-muted-foreground mt-4">No program outcome data available.</p>}
+          </CardContent>
+        </Card>
 
        <Card>
         <CardHeader>
