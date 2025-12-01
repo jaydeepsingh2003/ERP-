@@ -33,6 +33,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { generateAssessmentQuestions, GenerateAssessmentQuestionsOutput, GenerateAssessmentQuestionsInput } from '@/ai/flows/ai-generate-assessment-questions';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Badge } from '@/components/ui/badge';
 
 const poData = [
   { name: 'PO1', attainment: 88 },
@@ -254,11 +255,19 @@ export default function FacultyObePage() {
                             <p className="text-sm text-muted-foreground mb-4">Course Learning Outcomes (CLOs) for this course. Click "Generate Questions" to create an assessment for a specific outcome.</p>
                              <ul className="space-y-3">
                                 {course.clo?.map((co: any, index: number) => (
-                                    <li key={index} className="flex justify-between items-center border p-3 rounded-md">
+                                    <li key={index} className="border p-3 rounded-md">
+                                      <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="font-semibold">{co.code}: <span className="font-normal">{co.description}</span></p>
+                                          <p className="font-semibold">{co.code}: <span className="font-normal">{co.description}</span></p>
+                                          {co.mappedPOs && co.mappedPOs.length > 0 && (
+                                            <div className="flex flex-wrap gap-1 mt-2">
+                                              <span className="text-xs text-muted-foreground mr-1">Maps to:</span>
+                                              {co.mappedPOs.map((po: string) => <Badge key={po} variant="secondary">{po}</Badge>)}
+                                            </div>
+                                          )}
                                         </div>
                                         <GenerateAssessmentDialog cloDescription={co.description} courseCode={course.code} />
+                                      </div>
                                     </li>
                                 ))}
                             </ul>
