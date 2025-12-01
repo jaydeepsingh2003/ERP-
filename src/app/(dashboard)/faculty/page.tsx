@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -13,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Loader, MoreHorizontal, UserPlus, Edit, Trash2 } from 'lucide-react';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, doc, updateDoc, serverTimestamp, setDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, updateDoc, serverTimestamp, setDoc, getDocs, query, where, deleteDoc } from 'firebase/firestore';
 import {
   Dialog,
   DialogContent,
@@ -40,6 +41,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { ComboBox } from '@/components/ui/combobox';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 // Schemas
 const facultyProfileSchema = z.object({
@@ -169,7 +171,7 @@ function AddFacultyDialog({ users, courses: allCourses }: { users: any[], course
                                 <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                             )}
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div className="grid grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="department"
@@ -181,7 +183,7 @@ function AddFacultyDialog({ users, courses: allCourses }: { users: any[], course
                                 control={form.control}
                                 name="office"
                                 render={({ field }) => (
-                                    <FormItem><FormLabel>Office Location</FormLabel><FormControl><Input {...field} placeholder="e.g., Building C, Office 203" /></FormControl><FormMessage /></FormItem>
+                                    <FormItem><FormLabel>Office</FormLabel><FormControl><Input {...field} placeholder="e.g., C-203" /></FormControl><FormMessage /></FormItem>
                                 )}
                             />
                         </div>
@@ -306,7 +308,7 @@ function EditFacultyDialog({ faculty, courses: allCourses }: { faculty: any, cou
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
                 <FormField
                 control={form.control}
                 name="department"
@@ -370,6 +372,66 @@ function EditFacultyDialog({ faculty, courses: allCourses }: { faculty: any, cou
     </Dialog>
   );
 }
+
+function DeleteFacultyDialog({ faculty }: { faculty: any }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+
+    const handleDelete = async () => {
+        if (!firestore || !faculty.uid) return;
+
+        const userRef = doc(firestore, 'users', faculty.uid);
+        const facultyProfileRef = doc(firestore, 'faculties', faculty.uid);
+
+        try {
+            // Demote user role back to 'student' (or another default role)
+            await updateDoc(userRef, {
+                role: 'student',
+                updatedAt: serverTimestamp(),
+            });
+
+            // Delete the faculty profile
+            await deleteDoc(facultyProfileRef);
+
+            toast({
+                title: "Faculty Demoted",
+                description: `${faculty.displayName} has been removed from faculty.`,
+                variant: "destructive"
+            });
+        } catch (error) {
+            console.error("Error removing faculty:", error);
+            const permissionError = new FirestorePermissionError({
+                path: facultyProfileRef.path,
+                operation: 'delete'
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+    };
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will remove faculty permissions from {faculty.displayName} and delete their faculty profile. The user account will remain. This action cannot be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Yes, remove faculty</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 
 // Main Page Component
 export default function FacultyManagementPage() {
@@ -475,7 +537,7 @@ export default function FacultyManagementPage() {
                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                 <EditFacultyDialog faculty={faculty} courses={courses || []} />
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                <DeleteFacultyDialog faculty={faculty} />
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TableCell>

@@ -78,7 +78,7 @@ export default function FacultyAttendancePage() {
                 setStudents(studentList);
                 // Default all students to present
                 const initialAttendance = studentList.reduce((acc, student) => {
-                    acc[student.id] = true;
+                    acc[student.uid] = true;
                     return acc;
                 }, {} as {[key: string]: boolean});
                 setAttendance(initialAttendance);
@@ -187,18 +187,18 @@ export default function FacultyAttendancePage() {
                  ) : students.length === 0 ? (
                      <TableRow>
                         <TableCell colSpan={3} className="text-center text-muted-foreground">
-                            No students enrolled in this course.
+                            No students enrolled in this course's program.
                         </TableCell>
                     </TableRow>
                  ) : (
                     students.map(student => (
-                        <TableRow key={student.id}>
-                            <TableCell>{student.id.substring(0, 8)}...</TableCell>
+                        <TableRow key={student.uid}>
+                            <TableCell>{student.uid.substring(0, 8)}...</TableCell>
                             <TableCell className="font-medium">{student.displayName}</TableCell>
                             <TableCell className="text-center">
                                 <Checkbox
-                                    checked={attendance[student.id] ?? true}
-                                    onCheckedChange={(checked) => handleAttendanceChange(student.id, !!checked)}
+                                    checked={attendance[student.uid] ?? true}
+                                    onCheckedChange={(checked) => handleAttendanceChange(student.uid, !!checked)}
                                 />
                             </TableCell>
                         </TableRow>
@@ -214,5 +214,3 @@ export default function FacultyAttendancePage() {
     </>
   );
 }
-
-    

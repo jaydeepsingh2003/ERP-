@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 
 export default function StudentEnrollmentsPage() {
-    const { firestore, user } = useUser();
+    const { firestore, user } = useFirebase();
     const { toast } = useToast();
     const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
     const [students, setStudents] = React.useState<any[]>([]);
@@ -148,7 +148,7 @@ export default function StudentEnrollmentsPage() {
                     </TableRow>
                  ) : (
                     students.map(student => (
-                        <TableRow key={student.id}>
+                        <TableRow key={student.uid}>
                             <TableCell className="font-mono text-xs">{student.uid}</TableCell>
                             <TableCell className="font-medium">{student.displayName}</TableCell>
                             <TableCell>{student.email}</TableCell>
