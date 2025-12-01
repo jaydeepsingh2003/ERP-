@@ -21,6 +21,14 @@ import { Badge } from '@/components/ui/badge';
 
 const admissionStatusOptions = ["applied", "in_review", "admitted", "rejected", "enrolled"];
 
+const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
+  applied: 'secondary',
+  in_review: 'outline',
+  admitted: 'default',
+  rejected: 'destructive',
+  enrolled: 'default',
+};
+
 export default function StudentEnrollmentsPage() {
     const { firestore } = useFirebase();
     const { toast } = useToast();
@@ -191,7 +199,7 @@ export default function StudentEnrollmentsPage() {
                         <TableRow key={student.id}>
                             <TableCell className="font-medium">{student.displayName || 'N/A'}</TableCell>
                             <TableCell>{student.email}</TableCell>
-                            <TableCell><Badge variant="outline" className="capitalize">{student.admissionStatus?.replace('_', ' ')}</Badge></TableCell>
+                            <TableCell><Badge variant={statusVariant[student.admissionStatus as keyof typeof statusVariant] || 'outline'} className="capitalize">{student.admissionStatus?.replace('_', ' ')}</Badge></TableCell>
                             <TableCell className="text-right">
                                 <Button variant="outline" size="sm">View Profile</Button>
                             </TableCell>
