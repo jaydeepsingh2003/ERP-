@@ -83,6 +83,7 @@ const facultyNavItems = [
     { href: "/faculty/courses", icon: BookOpen, label: "Student Enrollments" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
     { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
+    { href: "/faculty/obe", icon: Target, label: "My OBE" },
     { href: "/faculty/timetable", icon: CalendarIcon, label: "My Timetable" },
     { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
 ];
