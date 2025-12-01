@@ -19,8 +19,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from 'zod';
 import { useToast } from "@/hooks/use-toast";
 import { generateAssignmentQuestionsByCourse, GenerateAssignmentQuestionsByCourseOutput } from '@/ai/flows/ai-generate-assignment-questions-by-course';
-import { useFirebase, useQuery, useMemoFirebase, useUser } from "@/firebase";
-import { collection, query, where } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, useUser, useDoc } from "@/firebase";
+import { collection, query, where, doc } from 'firebase/firestore';
 
 const assignmentGeneratorSchema = z.object({
   course: z.string().min(1, "Please select a course"),
@@ -36,15 +36,14 @@ export default function AssignmentGenerationPage() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssignmentQuestionsByCourseOutput | null>(null);
 
-  const { firestore, user } = useUser();
+  const { firestore, user } = useFirebase();
   
   // 1. Fetch faculty profile to get assigned courses
-  const facultyCoursesQuery = useMemoFirebase(() => {
+  const facultyProfileRef = useMemoFirebase(() => {
       if (!firestore || !user) return null;
-      return query(collection(firestore, 'faculties'), where('userId', '==', user.uid));
+      return doc(firestore, 'faculties', user.uid);
   }, [firestore, user]);
-  const { data: facultyProfileData, isLoading: isLoadingFaculty } = useQuery(facultyCoursesQuery);
-  const facultyProfile = facultyProfileData?.[0];
+  const { data: facultyProfile, isLoading: isLoadingFaculty } = useDoc(facultyProfileRef);
   const assignedCourseIds = facultyProfile?.courses || [];
 
   // 2. Fetch assigned courses
@@ -98,7 +97,7 @@ export default function AssignmentGenerationPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Course</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingCourses}>
+                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingCourses || isLoadingFaculty}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select a course" /></SelectTrigger></FormControl>
                       <SelectContent>
                         {(assignedCourses || []).map(c => <SelectItem key={c.id} value={c.name}>{c.name} ({c.code})</SelectItem>)}
