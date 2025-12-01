@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -12,24 +11,31 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFirebase, useQuery, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { collection, query, where, getDocs, doc } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 
 export default function StudentEnrollmentsPage() {
-    const { firestore, user } = useFirebase();
+    const { firestore, user } = useUser();
     const { toast } = useToast();
     const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
     const [students, setStudents] = React.useState<any[]>([]);
     const [isLoadingStudents, setIsLoadingStudents] = React.useState(false);
     
-    // 1. Fetch faculty's courses
-    const facultyCoursesQuery = useMemoFirebase(() => {
+    // 1. Fetch faculty's profile to get assigned courses
+    const facultyProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return query(collection(firestore, 'courses'), where('facultyId', '==', user.uid));
+        return doc(firestore, 'faculties', user.uid);
     }, [firestore, user]);
+    const { data: facultyProfile, isLoading: isLoadingFacultyProfile } = useDoc(facultyProfileRef);
+
+    // 2. Fetch the course documents based on the IDs from the profile
+    const facultyCoursesQuery = useMemoFirebase(() => {
+        if (!firestore || !facultyProfile?.courses || facultyProfile.courses.length === 0) return null;
+        return query(collection(firestore, 'courses'), where('__name__', 'in', facultyProfile.courses));
+    }, [firestore, facultyProfile]);
     const { data: myCourses, isLoading: isLoadingCourses } = useQuery(facultyCoursesQuery);
 
 
@@ -81,6 +87,7 @@ export default function StudentEnrollmentsPage() {
         fetchStudents();
     }, [selectedCourseId, firestore, toast, myCourses]);
 
+    const isLoadingData = isLoadingFacultyProfile || isLoadingCourses;
 
   return (
     <>
@@ -92,12 +99,12 @@ export default function StudentEnrollmentsPage() {
             <CardTitle>Course Roster</CardTitle>
             <CardDescription>Select one of your courses to view the list of enrolled students based on their program.</CardDescription>
             <div className="pt-4">
-                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingCourses}>
+                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingData}>
                     <SelectTrigger className="w-full md:w-[320px]">
-                        <SelectValue placeholder={isLoadingCourses ? "Loading your courses..." : "Select a Course"} />
+                        <SelectValue placeholder={isLoadingData ? "Loading your courses..." : "Select a Course"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {isLoadingCourses ? (
+                        {isLoadingData ? (
                             <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
                         ) : myCourses?.length === 0 ? (
                             <SelectItem value="none" disabled>No courses assigned to you</SelectItem>
