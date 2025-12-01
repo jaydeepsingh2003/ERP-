@@ -273,6 +273,19 @@ service cloud.firestore {
     }
 
     /**
+     * @description   Manages faculty-created timetable entries.
+     * @path          /timetables/{timetableId}
+     * @allow         Faculty can create, read, update, and delete their own timetable entries.
+     * @deny          One faculty member trying to modify another's schedule.
+     * @principle     Ownership-based access for faculty schedule management.
+     */
+    match /timetables/{timetableId} {
+      allow read: if isSignedIn(); // Allow all signed-in users to see schedules
+      allow create: if hasRole('faculty') && isOwner(request.resource.data.facultyId);
+      allow update, delete: if hasRole('faculty') && isOwner(resource.data.facultyId);
+    }
+
+    /**
      * @description   Manages user notifications.
      * @path          /notifications/{notifId}
      * @allow         Users can read/update/delete their own notifications. Admins/faculty can create them.
@@ -339,5 +352,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
