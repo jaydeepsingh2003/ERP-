@@ -1,246 +1,222 @@
-'use client'
+'use client';
 
-import Link from "next/link";
+import * as React from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Loader, Sparkles, PlusCircle } from 'lucide-react';
 import {
-  Bell,
-  CheckSquare,
-  FileText,
-  GraduationCap,
-  History,
-  Home,
-  LineChart,
-  Package,
-  Package2,
-  Settings,
-  ShoppingCart,
-  Target,
-  Users,
-  CalendarCog,
-  LayoutDashboard,
-  BookOpen,
-  User,
-  ClipboardPenLine,
-  ShieldAlert,
-  ClipboardCheck,
-  SearchCode,
-  Building,
-  GitPullRequest,
-  CalendarClock,
-  Calendar as CalendarIcon,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { Logo } from "@/components/logo";
-import { UserNav } from "@/components/user-nav";
-import { Chatbot } from "@/components/chatbot";
-import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { doc } from 'firebase/firestore';
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc, query, where } from 'firebase/firestore';
+import { generateAssessmentQuestions, GenerateAssessmentQuestionsOutput, GenerateAssessmentQuestionsInput } from '@/ai/flows/ai-generate-assessment-questions';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 
-const adminNavItems = [
-    { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/admissions", icon: FileText, label: "Admissions" },
-    { href: "/courses", icon: BookOpen, label: "Courses" },
-    { href: "/rooms", icon: Building, label: "Rooms" },
-    { href: "/faculty", icon: Users, label: "Faculty" },
-    { href: "/students/enrollments", icon: Users, label: "Student Enrollments" },
-    { href: "/attendance", icon: CheckSquare, label: "Attendance Analytics" },
-    { href: "/attendance/anomaly-detection", icon: ShieldAlert, label: "Anomaly Detection" },
-    { href: "/obe", icon: Target, label: "OBE Analytics" },
-    { href: "/obe-settings", icon: Settings, label: "OBE Settings" },
-    { href: "/curriculum-analysis", icon: SearchCode, label: "Curriculum Analysis" },
-    { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
-    { href: "/timetable", icon: CalendarIcon, label: "Timetable" },
-    { href: "/timetable-requests", icon: GitPullRequest, label: "Timetable Requests" },
-    { href: "/notifications", icon: Bell, label: "Notifications" },
-];
+function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: any[], isLoadingCourses: boolean }) {
+  const { toast } = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssessmentQuestionsOutput | null>(null);
 
-const studentNavItems = [
-    { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/student/courses", icon: BookOpen, label: "My Courses" },
-    { href: "/student/attendance", icon: CheckSquare, label: "My Attendance" },
-    { href: "/student/obe", icon: Target, label: "OBE" },
-    { href: "/student/block-allocation", icon: CalendarCog, label: "My Schedule" },
-    { href: "/student/profile", icon: User, label: "My Profile" },
-];
+  const [selectedCourseId, setSelectedCourseId] = React.useState<string>('');
+  const [selectedCLO, setSelectedCLO] = React.useState<string>('');
+  const [questionType, setQuestionType] = React.useState<GenerateAssessmentQuestionsInput['questionType']>('multiple-choice');
+  const [numQuestions, setNumQuestions] = React.useState<number>(3);
+  const [difficulty, setDifficulty] = React.useState<GenerateAssessmentQuestionsInput['difficulty']>('medium');
+  
+  const selectedCourse = myCourses.find(c => c.id === selectedCourseId);
+  const cloOptions = selectedCourse?.clo || [];
 
-const facultyNavItems = [
-    { href: "/faculty/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/faculty/courses", icon: BookOpen, label: "Student Enrollments" },
-    { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
-    { href: "/faculty/obe", icon: Target, label: "My OBE" },
-    { href: "/faculty/timetable", icon: CalendarIcon, label: "My Timetable" },
-    { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
-];
-
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-    const pathname = usePathname();
-    const { user, isUserLoading } = useUser();
-    const router = useRouter();
-    const firestore = useFirestore();
-
-    const userDocRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'users', user.uid);
-    }, [firestore, user]);
-
-    const { data: userData, isLoading: isUserDocLoading } = useDoc<{ role: string }>(userDocRef);
-
-    const [navItems, setNavItems] = useState(adminNavItems);
-
-    useEffect(() => {
-        if (!isUserLoading && !user) {
-            router.push('/auth/login');
-        }
-    }, [user, isUserLoading, router]);
-    
-    useEffect(() => {
-        if (userData) {
-            if (userData.role === 'student') {
-                setNavItems(studentNavItems);
-            } else if (userData.role === 'faculty') {
-                setNavItems(facultyNavItems);
-            } else if (userData.role === 'super') {
-                setNavItems(adminNavItems);
-            } else {
-               // Default fallback for any other roles or if role is not set
-               setNavItems(adminNavItems);
-            }
-        }
-    }, [userData]);
-
-
-    if (isUserLoading || isUserDocLoading) {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <p>Loading...</p>
+  const handleGenerate = async () => {
+    if (!selectedCLO) {
+        toast({variant: 'destructive', title: 'Error', description: 'Please select a Course Learning Outcome.'});
+        return;
+    }
+    setIsLoading(true);
+    setGeneratedQuestions(null);
+    try {
+      const result = await generateAssessmentQuestions({
+        cloDescription: selectedCLO,
+        questionType,
+        numQuestions,
+        difficulty,
+      });
+      setGeneratedQuestions(result);
+      toast({ title: 'Success', description: `Generated ${result.questions.length} questions.` });
+    } catch (error) {
+      console.error("Error generating questions:", error);
+      toast({ variant: 'destructive', title: 'Generation Failed', description: 'Could not generate questions. Please try again.' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button><PlusCircle className="mr-2 h-4 w-4"/> New Assessment</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>AI Assessment Generator</DialogTitle>
+          <DialogDescription>
+            Generate a new assessment by selecting a course and one of its learning outcomes.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid md:grid-cols-2 gap-6 py-4 items-start">
+            <div className="space-y-4">
+                <div className="space-y-2">
+                    <Label>Course</Label>
+                    <Select onValueChange={setSelectedCourseId} value={selectedCourseId} disabled={isLoadingCourses || isLoading}>
+                        <SelectTrigger><SelectValue placeholder={isLoadingCourses ? "Loading..." : "Select a course"} /></SelectTrigger>
+                        <SelectContent>
+                            {myCourses.map(c => <SelectItem key={c.id} value={c.id}>{c.code} - {c.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Course Learning Outcome (CLO)</Label>
+                    <Select onValueChange={setSelectedCLO} value={selectedCLO} disabled={!selectedCourseId || cloOptions.length === 0 || isLoading}>
+                        <SelectTrigger><SelectValue placeholder={!selectedCourseId ? "Select a course first" : "Select a CLO"} /></SelectTrigger>
+                        <SelectContent>
+                            {cloOptions.map((clo: any) => <SelectItem key={clo.code} value={clo.description}>{clo.code}: {clo.description}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Question Type</Label>
+                    <Select onValueChange={(v) => setQuestionType(v as any)} value={questionType} disabled={isLoading}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="multiple-choice">Multiple Choice</SelectItem>
+                            <SelectItem value="short-answer">Short Answer</SelectItem>
+                            <SelectItem value="true-false">True/False</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Number of Questions</Label>
+                    <Input type="number" min="1" max="10" value={numQuestions} onChange={e => setNumQuestions(Number(e.target.value))} disabled={isLoading}/>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Difficulty Level</Label>
+                    <Select onValueChange={(v) => setDifficulty(v as any)} value={difficulty} disabled={isLoading}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="easy">Easy</SelectItem>
+                            <SelectItem value="medium">Medium</SelectItem>
+                            <SelectItem value="hard">Hard</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <Button onClick={handleGenerate} disabled={isLoading || !selectedCLO}>
+                    {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Now</>}
+                </Button>
             </div>
-        );
-    }
-    
-    if (!user) {
-        return null;
-    }
-
-    return (
-    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-      <div className="hidden border-r bg-card md:block">
-        <div className="flex h-full max-h-screen flex-col gap-2">
-          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-            <Link href="/" className="flex items-center gap-2 font-semibold">
-              <Logo />
-            </Link>
-          </div>
-          <div className="flex-1">
-            <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-               {navItems.map(item => (
-                <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary",
-                        pathname === item.href && "bg-muted text-primary"
+            <Card className="min-h-[300px]">
+                <CardHeader>
+                    <CardTitle className="text-base">Generated Questions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {isLoading && <div className="flex justify-center items-center py-10"><Loader className="h-8 w-8 animate-spin" /></div>}
+                    {!isLoading && !generatedQuestions && <p className="text-center text-sm text-muted-foreground py-10">Results will appear here.</p>}
+                     {generatedQuestions && (
+                        <div className="space-y-4 max-h-[400px] overflow-y-auto pr-4">
+                            {generatedQuestions.questions.map((q, index) => (
+                                <div key={index} className="border p-3 rounded-lg bg-muted/50 text-sm">
+                                    <p className="font-semibold">{index + 1}. {q.questionText}</p>
+                                    {q.options && (
+                                        <ul className="list-disc pl-5 mt-2 space-y-1">
+                                            {q.options.map((opt, i) => (
+                                                <li key={i} className={opt === q.correctAnswer ? 'text-primary font-bold' : ''}>
+                                                    {opt}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    <p className="text-sm mt-2 text-primary"><strong>Correct Answer:</strong> {q.correctAnswer}</p>
+                                </div>
+                            ))}
+                        </div>
                     )}
-                >
-                    <item.icon className="h-4 w-4" />
-                    {item.label}
-                    
-                </Link>
-              ))}
-            </nav>
-          </div>
-          <div className="mt-auto p-4">
-            <Card>
-              <CardHeader className="p-2 pt-0 md:p-4">
-                <CardTitle>Need Help?</CardTitle>
-                <CardDescription>
-                  Our AI assistant is here to help you with any questions.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-2 pt-0 md:p-4 md:pt-0">
-                <Chatbot />
-              </CardContent>
+                </CardContent>
             </Card>
-          </div>
         </div>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
+export default function FacultyAssessmentsPage() {
+    const { firestore, user } = useFirebase();
+
+    const facultyProfileRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'faculties', user.uid);
+    }, [firestore, user]);
+    const { data: facultyProfile, isLoading: isLoadingFacultyProfile } = useDoc(facultyProfileRef);
+
+    const coursesQuery = useMemoFirebase(() => {
+        if (!firestore || !facultyProfile?.courses || facultyProfile.courses.length === 0) return null;
+        return query(collection(firestore, 'courses'), where('__name__', 'in', facultyProfile.courses));
+    }, [firestore, facultyProfile]);
+    const { data: myCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+    
+    const isLoading = isLoadingFacultyProfile || isLoadingCourses;
+
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-semibold md:text-2xl">Assessments</h1>
+        <GenerateAssessmentDialog myCourses={myCourses || []} isLoadingCourses={isLoading} />
       </div>
-      <div className="flex flex-col">
-        <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="shrink-0 md:hidden"
-              >
-                <GraduationCap className="h-5 w-5" />
-                <span className="sr-only">Toggle navigation menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col">
-              <nav className="grid gap-2 text-lg font-medium">
-                <Link
-                  href="#"
-                  className="flex items-center gap-2 text-lg font-semibold mb-4"
-                >
-                  <Logo/>
-                </Link>
-                 {navItems.map(item => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                            "mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground",
-                            pathname === item.href && "bg-muted text-foreground"
-                        )}
-                    >
-                        <item.icon className="h-5 w-5" />
-                        {item.label}
-                        
-                    </Link>
+      <Card>
+        <CardHeader>
+            <CardTitle>My Assessments</CardTitle>
+            <CardDescription>A list of quizzes, assignments, and exams for your courses.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            {isLoading ? <div className="flex justify-center p-8"><Loader className="animate-spin" /></div> :
+            <Accordion type="multiple" className="w-full">
+                {(myCourses || []).map(course => (
+                    <AccordionItem key={course.id} value={course.id}>
+                        <AccordionTrigger>{course.code} - {course.name}</AccordionTrigger>
+                        <AccordionContent>
+                           <div className="text-center text-muted-foreground p-8">
+                             No assessments created for this course yet.
+                           </div>
+                        </AccordionContent>
+                    </AccordionItem>
                 ))}
-              </nav>
-               <div className="mt-auto">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Need Help?</CardTitle>
-                    <CardDescription>
-                        Our AI assistant is here to help you with any questions.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                     <Chatbot />
-                  </CardContent>
-                </Card>
-              </div>
-            </SheetContent>
-          </Sheet>
-          <div className="w-full flex-1">
-            {/* Can be used for breadcrumbs or search */}
-          </div>
-          <UserNav />
-        </header>
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-          {children}
-        </main>
-        <div className="md:hidden">
-            <Chatbot />
-        </div>
-      </div>
-    </div>
-    )
+             </Accordion>
+            }
+        </CardContent>
+      </Card>
+    </>
+  );
 }
