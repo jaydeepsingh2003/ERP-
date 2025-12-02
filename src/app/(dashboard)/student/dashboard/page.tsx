@@ -64,6 +64,14 @@ export default function StudentDashboard() {
     return query(collection(firestore, "attendance"));
   }, [firestore, user]);
   const { data: allAttendanceSessions, isLoading: isLoadingAttendance } = useQuery(attendanceQuery);
+  
+  // --- Grade Data for GPA ---
+  const gradesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'grades'), where('studentId', '==', user.uid));
+  }, [firestore, user]);
+  const { data: grades, isLoading: isLoadingGrades } = useQuery(gradesQuery);
+
 
   const { overallPercentage, coursesAttended } = React.useMemo(() => {
     if (!user || !allAttendanceSessions) {
@@ -87,10 +95,34 @@ export default function StudentDashboard() {
     const percentage = totalCount > 0 ? Math.round((attendedCount / totalCount) * 100) : 0;
     return { overallPercentage: percentage, coursesAttended: studentCourses.size };
   }, [user, allAttendanceSessions]);
+
+  const gpa = React.useMemo(() => {
+    if (!grades || grades.length === 0) return "N/A";
+
+    let totalPoints = 0;
+    let totalCourses = 0;
+
+    grades.forEach(grade => {
+      const marks = [grade.ia1, grade.ia2, grade.lab].filter(m => typeof m === 'number');
+      if (marks.length > 0) {
+        const average = marks.reduce((sum, mark) => sum + mark, 0) / marks.length;
+        // Simplified GPA conversion: 90+ -> 4.0, 80+ -> 3.0, etc.
+        if (average >= 90) totalPoints += 4.0;
+        else if (average >= 80) totalPoints += 3.0;
+        else if (average >= 70) totalPoints += 2.0;
+        else if (average >= 60) totalPoints += 1.0;
+        totalCourses++;
+      }
+    });
+
+    if (totalCourses === 0) return "N/A";
+
+    return (totalPoints / totalCourses).toFixed(2);
+  }, [grades]);
   
 
   const summaryCards = [
-      { title: "Current GPA", value: "N/A", change: "No data available", icon: Target },
+      { title: "Current GPA", value: isLoadingGrades ? "..." : gpa, change: "Overall GPA", icon: Target },
       { title: "Courses Enrolled", value: isLoadingAttendance ? "..." : coursesAttended, change: "This semester", icon: BookOpen },
       { title: "Overall Attendance", value: isLoadingAttendance ? "..." : `${overallPercentage}%`, change: "All time", icon: CheckSquare },
       { title: "Pending Assignments", value: "N/A", change: "No data available", icon: FileText },
