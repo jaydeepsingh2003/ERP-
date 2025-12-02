@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm, useFieldArray, SubmitHandler } from 'react-hook-form';
+import { useForm, useFieldArray, SubmitHandler, Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -34,10 +34,21 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 
+const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+const timeSlots = [
+    '09:15-10:15',
+    '10:15-11:15',
+    '11:15-12:15',
+    '12:15-13:15', // Lunch
+    '13:15-14:15',
+    '14:15-15:15',
+    '15:15-16:15',
+];
+
+
 const requestSchema = z.object({
-  courseRef: z.string().min(1, 'Please select a course.'),
   reason: z.string().min(10, 'Please provide a reason for your request.'),
-  preferredSlots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty.') })).min(1, 'Please add at least one preferred slot.'),
+  proposedTimetable: z.record(z.string(), z.string().optional()),
 });
 
 type RequestFormValues = z.infer<typeof requestSchema>;
@@ -50,23 +61,35 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(requestSchema),
     defaultValues: {
-      courseRef: '',
       reason: '',
-      preferredSlots: [{ value: '' }],
+      proposedTimetable: {},
     },
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "preferredSlots",
   });
 
   const onSubmit: SubmitHandler<RequestFormValues> = async (data) => {
     if (!firestore || !user) return;
+    
+    // Filter out empty slots before submitting
+    const filteredTimetable: Record<string, string> = {};
+    for (const key in data.proposedTimetable) {
+        if (data.proposedTimetable[key]) {
+            filteredTimetable[key] = data.proposedTimetable[key]!;
+        }
+    }
+    
+    if (Object.keys(filteredTimetable).length === 0) {
+        toast({
+            variant: "destructive",
+            title: "Empty Schedule",
+            description: "Please assign at least one course to a time slot.",
+        });
+        return;
+    }
+
 
     const requestData = {
       ...data,
-      preferredSlots: data.preferredSlots.map(s => s.value),
+      proposedTimetable: filteredTimetable,
       by: user.uid,
       status: 'pending',
       createdAt: serverTimestamp(),
@@ -94,59 +117,55 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
           <PlusCircle className="mr-2 h-4 w-4" /> New Timetable Request
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>New Timetable Request</DialogTitle>
-          <DialogDescription>Request preferred slots for one of your courses.</DialogDescription>
+          <DialogDescription>Propose a weekly schedule for your courses.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="courseRef"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingCourses}>
-                    <FormControl><SelectTrigger><SelectValue placeholder={isLoadingCourses ? 'Loading courses...' : 'Select a course'} /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      {courses.map(course => (
-                        <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div>
-              <FormLabel>Preferred Time Slots</FormLabel>
-              <div className="space-y-2 mt-2">
-                {fields.map((field, index) => (
-                  <div key={field.id} className="flex items-center gap-2">
-                    <FormField
-                      control={form.control}
-                      name={`preferredSlots.${index}.value`}
-                      render={({ field }) => (
-                        <FormItem className="flex-1">
-                          <FormControl>
-                            <Input placeholder="e.g., Monday 9am-10am" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => append({ value: "" })}>
-                  Add Slot
-                </Button>
-              </div>
-            </div>
+             <div className="overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-[100px]">Time</TableHead>
+                            {daysOfWeek.map(day => <TableHead key={day} className="capitalize">{day}</TableHead>)}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {timeSlots.map(slot => (
+                            <TableRow key={slot}>
+                                <TableCell className="font-mono text-xs">{slot}</TableCell>
+                                {daysOfWeek.map(day => (
+                                    <TableCell key={day}>
+                                         <FormField
+                                            control={form.control}
+                                            name={`proposedTimetable.${day}-${slot}`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoadingCourses}>
+                                                        <FormControl>
+                                                            <SelectTrigger className="text-xs h-8">
+                                                                <SelectValue placeholder="-" />
+                                                            </SelectTrigger>
+                                                        </FormControl>
+                                                        <SelectContent>
+                                                            <SelectItem value="">- None -</SelectItem>
+                                                            {courses.map(course => (
+                                                                <SelectItem key={course.id} value={course.id}>{course.code}</SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+             </div>
 
             <FormField
               control={form.control}
@@ -155,7 +174,7 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
                 <FormItem>
                   <FormLabel>Reason for Request</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="Explain why you prefer these slots..." {...field} />
+                    <Textarea placeholder="Explain any important details about this proposed schedule..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -226,35 +245,32 @@ export default function FacultyTimetableRequestsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Requested Slots</TableHead>
+                <TableHead>Reason</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoadingRequests ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center h-24">
+                  <TableCell colSpan={3} className="text-center h-24">
                     <Loader className="mx-auto animate-spin" />
                   </TableCell>
                 </TableRow>
               ) : !requests || requests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                  <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
                     <CalendarClock className="mx-auto h-8 w-8 mb-2"/>
                     You haven't made any timetable requests yet.
                   </TableCell>
                 </TableRow>
               ) : (
                 requests.map((req) => {
-                  const course = courseMap.get(req.courseRef);
                   return (
                     <TableRow key={req.id}>
                       <TableCell>
                         {req.createdAt?.toDate ? format(req.createdAt.toDate(), 'PPP') : 'N/A'}
                       </TableCell>
-                      <TableCell className="font-medium">{course?.code || 'N/A'}</TableCell>
-                      <TableCell>{req.preferredSlots.join(', ')}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{req.reason}</TableCell>
                       <TableCell>
                         <Badge variant={statusVariant[req.status] || 'secondary'} className="capitalize">{req.status}</Badge>
                       </TableCell>

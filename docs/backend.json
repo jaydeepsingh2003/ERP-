@@ -459,23 +459,19 @@
     },
     "TimetableRequest": {
       "title": "Timetable Request",
-      "description": "Represents a faculty member's request for specific timetable slots for a course.",
+      "description": "Represents a faculty member's request for a specific weekly timetable.",
       "type": "object",
       "properties": {
         "by": {
           "type": "string",
           "description": "The UID of the faculty member making the request."
         },
-        "courseRef": {
-          "type": "string",
-          "description": "A reference to the document in the 'courses' collection."
-        },
-        "preferredSlots": {
-          "type": "array",
-          "items": {
+        "proposedTimetable": {
+          "type": "object",
+          "description": "A map where keys are 'day-timeslot' and values are course IDs, representing a full weekly schedule proposal.",
+          "additionalProperties": {
             "type": "string"
-          },
-          "description": "An array of preferred time slots."
+          }
         },
         "status": {
           "type": "string",
@@ -488,14 +484,14 @@
         },
         "reason": {
           "type": "string",
-          "description": "The reason for the preferred slots request."
+          "description": "The reason or notes for the timetable request."
         }
       },
       "required": [
         "by",
-        "courseRef",
-        "preferredSlots",
-        "status"
+        "proposedTimetable",
+        "status",
+        "reason"
       ]
     },
     "Timetable": {

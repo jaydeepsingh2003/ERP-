@@ -13,10 +13,23 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, updateDoc, serverTimestamp, query } from 'firebase/firestore';
 import { Loader, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+
+const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+const timeSlots = [
+    '09:15-10:15',
+    '10:15-11:15',
+    '11:15-12:15',
+    '12:15-13:15',
+    '13:15-14:15',
+    '14:15-15:15',
+    '15:15-16:15',
+];
+
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   pending: 'outline',
@@ -24,12 +37,60 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
   rejected: 'destructive',
 };
 
+function ViewScheduleDialog({ request, courseMap }: { request: any, courseMap: Map<string, any> }) {
+    const timetable = request.proposedTimetable || {};
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">View Proposal</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-4xl">
+                <DialogHeader>
+                    <DialogTitle>Proposed Timetable</DialogTitle>
+                    <DialogDescription>
+                        This is the weekly schedule proposed by the faculty member.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[100px]">Time</TableHead>
+                                {daysOfWeek.map(day => <TableHead key={day} className="capitalize">{day}</TableHead>)}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {timeSlots.map(slot => (
+                                <TableRow key={slot}>
+                                    <TableCell className="font-mono text-xs">{slot}</TableCell>
+                                    {daysOfWeek.map(day => {
+                                        const key = `${day}-${slot}`;
+                                        const courseId = timetable[key];
+                                        const courseCode = courseId ? courseMap.get(courseId)?.code : null;
+                                        return (
+                                            <TableCell key={day} className="text-center">
+                                                {courseCode ? <Badge>{courseCode}</Badge> : <span className="text-muted-foreground">-</span>}
+                                            </TableCell>
+                                        )
+                                    })}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+                <DialogFooter>
+                     <DialogTrigger asChild><Button variant="secondary">Close</Button></DialogTrigger>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 function RequestRow({ request, courseMap, facultyMap }: { request: any, courseMap: Map<string, any>, facultyMap: Map<string, any> }) {
   const { firestore } = useFirebase();
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = React.useState(false);
 
-  const course = courseMap.get(request.courseRef);
   const faculty = facultyMap.get(request.by);
 
   const handleUpdateStatus = async (status: 'approved' | 'rejected') => {
@@ -63,21 +124,21 @@ function RequestRow({ request, courseMap, facultyMap }: { request: any, courseMa
     <TableRow>
       <TableCell>{request.createdAt?.toDate ? format(request.createdAt.toDate(), 'PPP') : 'N/A'}</TableCell>
       <TableCell className="font-medium">{faculty?.displayName || 'Unknown Faculty'}</TableCell>
-      <TableCell>{course?.code || 'N/A'}</TableCell>
-      <TableCell>{request.preferredSlots.join(', ')}</TableCell>
+      <TableCell className="text-sm text-muted-foreground">{request.reason}</TableCell>
       <TableCell>
         <Badge variant={statusVariant[request.status] || 'secondary'} className="capitalize">{request.status}</Badge>
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="text-right space-x-2">
+         <ViewScheduleDialog request={request} courseMap={courseMap} />
         {request.status === 'pending' && (
-          <div className="flex gap-2 justify-end">
+          <>
             <Button size="sm" onClick={() => handleUpdateStatus('approved')} disabled={isUpdating}>
-              <ThumbsUp className="mr-2 h-4 w-4" /> Approve
+              <ThumbsUp className="h-4 w-4" />
             </Button>
             <Button size="sm" variant="destructive" onClick={() => handleUpdateStatus('rejected')} disabled={isUpdating}>
-              <ThumbsDown className="mr-2 h-4 w-4" /> Reject
+              <ThumbsDown className="h-4 w-4" />
             </Button>
-          </div>
+          </>
         )}
       </TableCell>
     </TableRow>
@@ -88,7 +149,7 @@ export default function TimetableRequestsPage() {
   const { firestore } = useFirebase();
 
   // Fetch all requests
-  const requestsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'timetableRequests') : null, [firestore]);
+  const requestsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'timetableRequests'),) : null, [firestore]);
   const { data: requests, isLoading: isLoadingRequests } = useQuery(requestsQuery);
 
   // Fetch all courses for mapping
@@ -109,6 +170,9 @@ export default function TimetableRequestsPage() {
   
   const isLoading = isLoadingRequests || isLoadingCourses || isLoadingUsers;
 
+  const pendingRequests = React.useMemo(() => requests?.filter(r => r.status === 'pending') || [], [requests]);
+  const otherRequests = React.useMemo(() => requests?.filter(r => r.status !== 'pending') || [], [requests]);
+
   return (
     <>
       <div className="flex items-center">
@@ -116,7 +180,7 @@ export default function TimetableRequestsPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>Faculty Timetable Requests</CardTitle>
+          <CardTitle>Pending Faculty Requests</CardTitle>
           <CardDescription>
             Review and approve or reject timetable slot requests from faculty members.
           </CardDescription>
@@ -127,8 +191,7 @@ export default function TimetableRequestsPage() {
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Faculty</TableHead>
-                <TableHead>Course</TableHead>
-                <TableHead>Preferred Slots</TableHead>
+                <TableHead>Reason</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -136,18 +199,59 @@ export default function TimetableRequestsPage() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center h-24">
+                  <TableCell colSpan={5} className="text-center h-24">
                     <Loader className="mx-auto animate-spin" />
                   </TableCell>
                 </TableRow>
-              ) : !requests || requests.length === 0 ? (
+              ) : !pendingRequests || pendingRequests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
                     No pending timetable requests.
                   </TableCell>
                 </TableRow>
               ) : (
-                requests.map((req) => (
+                pendingRequests.map((req) => (
+                  <RequestRow key={req.id} request={req} courseMap={courseMap} facultyMap={facultyMap} />
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Request History</CardTitle>
+          <CardDescription>
+            A log of all previously approved or rejected requests.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+           <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Faculty</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center h-24">
+                    <Loader className="mx-auto animate-spin" />
+                  </TableCell>
+                </TableRow>
+              ) : !otherRequests || otherRequests.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
+                    No past requests found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                otherRequests.map((req) => (
                   <RequestRow key={req.id} request={req} courseMap={courseMap} facultyMap={facultyMap} />
                 ))
               )}
