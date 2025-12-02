@@ -13,14 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { Loader } from 'lucide-react';
+import { Loader, TrendingUp, TrendingDown, Star } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-
-const statusVariant: { [key: string]: 'default' | 'secondary' | 'outline' } = {
-  Graded: 'default',
-  Submitted: 'secondary',
-  Upcoming: 'outline',
-};
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function StudentMyGradesPage() {
     const { firestore, user } = useFirebase();
@@ -57,7 +52,31 @@ export default function StudentMyGradesPage() {
     }, [firestore, selectedCourseId]);
     const { data: assessments, isLoading: isLoadingAssessments } = useQuery(assessmentsQuery);
 
-    const isLoading = isLoadingApps || isLoadingCourses;
+    const gradesQuery = useMemoFirebase(() => {
+        if (!firestore || !user || !selectedCourseId) return null;
+        return query(collection(firestore, 'grades'), where('studentId', '==', user.uid), where('courseId', '==', selectedCourseId));
+    }, [firestore, user, selectedCourseId]);
+    const { data: grades, isLoading: isLoadingGrades } = useQuery(gradesQuery);
+    
+    const gradeData = grades?.[0]; // Assuming one grade document per student per course
+
+    const chartData = React.useMemo(() => {
+        if (!gradeData) return [];
+        return [
+            { name: 'IA 1', marks: gradeData.ia1 || 0 },
+            { name: 'IA 2', marks: gradeData.ia2 || 0 },
+            { name: 'Lab', marks: gradeData.lab || 0 },
+        ].filter(item => item.marks > 0);
+    }, [gradeData]);
+
+    const averageScore = React.useMemo(() => {
+        if (!gradeData || (!gradeData.ia1 && !gradeData.ia2)) return 0;
+        const sum = (gradeData.ia1 || 0) + (gradeData.ia2 || 0);
+        const count = (gradeData.ia1 ? 1 : 0) + (gradeData.ia2 ? 1 : 0);
+        return count > 0 ? Math.round(sum / count) : 0;
+    }, [gradeData]);
+    
+    const isLoading = isLoadingApps || isLoadingCourses || isLoadingAssessments || isLoadingGrades;
 
   return (
     <>
@@ -69,12 +88,12 @@ export default function StudentMyGradesPage() {
             <CardTitle>Gradebook Details</CardTitle>
             <CardDescription>Select one of your enrolled courses to see your marks and assessment statuses.</CardDescription>
             <div className="pt-4">
-               <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoading}>
+               <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingApps || isLoadingCourses}>
                     <SelectTrigger className="w-full md:w-[320px]">
-                        <SelectValue placeholder={isLoading ? "Loading courses..." : "Select a Course"} />
+                        <SelectValue placeholder={(isLoadingApps || isLoadingCourses) ? "Loading courses..." : "Select a Course"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {isLoading ? (
+                        {(isLoadingApps || isLoadingCourses) ? (
                             <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
                         ) : enrolledCourses?.length === 0 ? (
                             <SelectItem value="none" disabled>No enrolled courses found</SelectItem>
@@ -88,46 +107,67 @@ export default function StudentMyGradesPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Assessment</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Marks</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoadingAssessments ? (
-                     <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
-                           <Loader className="mx-auto animate-spin"/>
-                        </TableCell>
-                    </TableRow>
-                ) : !selectedCourseId ? (
-                     <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
-                           Please select a course to view your grades.
-                        </TableCell>
-                    </TableRow>
-                ) : assessments && assessments.length === 0 ? (
+            {isLoadingGrades && selectedCourseId ? (
+                <div className="flex justify-center p-8"><Loader className="animate-spin"/></div>
+            ) : !selectedCourseId ? (
+                <div className="text-center p-8 text-muted-foreground">Please select a course to view your grades.</div>
+            ) : (
+                <>
+                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">IA Average</CardTitle>
+                            <Star className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{averageScore || "N/A"}</div>
+                            <p className="text-xs text-muted-foreground">Average of IA 1 & IA 2</p>
+                        </CardContent>
+                    </Card>
+                    <Card className="md:col-span-1 lg:col-span-3">
+                        <CardHeader>
+                            <CardTitle className="text-base">Performance</CardTitle>
+                        </CardHeader>
+                        <CardContent className="h-[100px]">
+                            {chartData.length > 0 ? (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData}>
+                                        <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false}/>
+                                        <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false}/>
+                                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
+                                        <Bar dataKey="marks" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <div className="flex items-center justify-center h-full text-muted-foreground">No marks entered yet.</div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
-                           No assessments have been posted for this course yet.
-                        </TableCell>
+                      <TableHead>Assessment</TableHead>
+                      <TableHead className="text-right">Marks</TableHead>
                     </TableRow>
-                ) : (
-                    assessments?.map((assessment) => (
-                        <TableRow key={assessment.id}>
-                            <TableCell className="font-medium">{assessment.title}</TableCell>
-                            <TableCell><Badge variant="outline">Upcoming</Badge></TableCell>
-                            <TableCell className="text-right">
-                                <span className="text-muted-foreground">-- / {assessment.totalMarks}</span>
-                            </TableCell>
-                        </TableRow>
-                    ))
-                )}
-              </TableBody>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                       <TableRow>
+                            <TableCell className="font-medium">Internal Assessment 1</TableCell>
+                            <TableCell className="text-right font-mono">{gradeData?.ia1 ?? 'N/A'}</TableCell>
+                       </TableRow>
+                       <TableRow>
+                            <TableCell className="font-medium">Internal Assessment 2</TableCell>
+                            <TableCell className="text-right font-mono">{gradeData?.ia2 ?? 'N/A'}</TableCell>
+                       </TableRow>
+                        <TableRow>
+                            <TableCell className="font-medium">Internal Lab Assessment</TableCell>
+                            <TableCell className="text-right font-mono">{gradeData?.lab ?? 'N/A'}</TableCell>
+                       </TableRow>
+                  </TableBody>
+                </Table>
+                </>
+            )}
           </CardContent>
         </Card>
     </>

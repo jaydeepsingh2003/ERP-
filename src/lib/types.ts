@@ -37,3 +37,12 @@ export type AuditLog = {
   timestamp: string;
   details: string;
 };
+
+export type Grade = {
+    id: string;
+    studentId: string;
+    courseId: string;
+    ia1?: number;
+    ia2?: number;
+    lab?: number;
+}

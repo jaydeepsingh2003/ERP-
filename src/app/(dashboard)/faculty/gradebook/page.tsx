@@ -112,15 +112,20 @@ export default function FacultyGradebookPage() {
         const semesterSet = new Set<string>();
         studentsInProgram.forEach(student => {
             if (student.batch) {
-                semesterSet.add(student.batch);
+                // Assuming batch is the year, we can derive a semester. This is a simplification.
+                // A better approach would be to have a 'currentSemester' field on the student.
+                // For now, let's use the course semester.
             }
         });
         
-        const sortedSemesters = Array.from(semesterSet).sort();
+        const allSemesters = new Set<number>();
+        allCourses.filter(c => c.program === selectedProgram).forEach(c => allSemesters.add(c.semester));
+
+        const sortedSemesters = Array.from(allSemesters).sort((a, b) => a - b);
 
         const coursesBySem: { [key: string]: any[] } = {};
         sortedSemesters.forEach(sem => {
-            coursesBySem[sem] = allCourses.filter(course => course.program === selectedProgram && String(course.semester) === sem);
+            coursesBySem[sem] = allCourses.filter(course => course.program === selectedProgram && course.semester === sem);
         });
         
         const current = (selectedSemester && coursesBySem) ? coursesBySem[selectedSemester] || [] : [];
@@ -208,9 +213,9 @@ export default function FacultyGradebookPage() {
                         {programsData?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
-                 <Select onValueChange={handleSemesterChange} value={selectedSemester || ''} disabled={!selectedProgram || isLoadingStudentsInProgram}>
+                 <Select onValueChange={handleSemesterChange} value={selectedSemester || ''} disabled={!selectedProgram || isLoadingAllCourses}>
                     <SelectTrigger className="w-full md:w-[180px]">
-                        <SelectValue placeholder={isLoadingStudentsInProgram ? "Loading..." : "Select Semester"} />
+                        <SelectValue placeholder={isLoadingAllCourses ? "Loading..." : "Select Semester"} />
                     </SelectTrigger>
                     <SelectContent>
                         {semesters.map(s => <SelectItem key={s} value={String(s)}>Semester {s}</SelectItem>)}
@@ -232,25 +237,28 @@ export default function FacultyGradebookPage() {
                 <TableRow>
                   <TableHead>Student Name</TableHead>
                   <TableHead>USN</TableHead>
-                  <TableHead className="text-right">Marks</TableHead>
+                  <TableHead className="text-center">IA 1</TableHead>
+                  <TableHead className="text-center">IA 2</TableHead>
+                  <TableHead className="text-center">Lab</TableHead>
+                  <TableHead className="text-right font-bold">IA Average</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                  {isLoadingStudents ? (
                     <TableRow>
-                        <TableCell colSpan={3} className="text-center h-24">
+                        <TableCell colSpan={6} className="text-center h-24">
                             <Loader className="mx-auto animate-spin" />
                         </TableCell>
                     </TableRow>
                  ) : !selectedCourseId ? (
                      <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                        <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
                             Please select a course to view the gradebook.
                         </TableCell>
                     </TableRow>
                  ) : students.length === 0 ? (
                      <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                        <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
                             No students enrolled for the selected criteria.
                         </TableCell>
                     </TableRow>
@@ -259,7 +267,16 @@ export default function FacultyGradebookPage() {
                         <TableRow key={student.uid}>
                             <TableCell className="font-medium">{student.displayName}</TableCell>
                             <TableCell className="font-mono text-xs">{student.usn}</TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-center">
+                               <p className="text-sm text-muted-foreground">N/A</p>
+                            </TableCell>
+                             <TableCell className="text-center">
+                               <p className="text-sm text-muted-foreground">N/A</p>
+                            </TableCell>
+                             <TableCell className="text-center">
+                               <p className="text-sm text-muted-foreground">N/A</p>
+                            </TableCell>
+                             <TableCell className="text-right">
                                <p className="text-sm text-muted-foreground">N/A</p>
                             </TableCell>
                         </TableRow>

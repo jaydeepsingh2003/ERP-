@@ -659,6 +659,34 @@
         }
       },
       "required": ["courseId", "title"]
+    },
+     "Grade": {
+      "title": "Grade",
+      "description": "Represents a student's grades for a specific course, including internal assessments and lab marks.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "description": "The UID of the student."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "A reference to the document in the 'courses' collection."
+        },
+        "ia1": {
+          "type": "number",
+          "description": "Marks obtained in Internal Assessment 1."
+        },
+        "ia2": {
+          "type": "number",
+          "description": "Marks obtained in Internal Assessment 2."
+        },
+        "lab": {
+          "type": "number",
+          "description": "Marks obtained in the Lab assessment."
+        }
+      },
+      "required": ["studentId", "courseId"]
     }
   },
   "auth": {
@@ -985,6 +1013,22 @@
             {
               "name": "assessmentId",
               "description": "The unique identifier for the assessment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/grades/{gradeId}",
+        "definition": {
+          "entityName": "Grade",
+          "schema": {
+            "$ref": "#/entities/Grade"
+          },
+          "description": "Stores student grades for internal assessments and labs.",
+          "params": [
+            {
+              "name": "gradeId",
+              "description": "The unique identifier for the grade entry."
             }
           ]
         }

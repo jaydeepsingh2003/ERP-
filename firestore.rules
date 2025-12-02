@@ -361,5 +361,16 @@ service cloud.firestore {
       allow create: if hasRole('faculty');
       allow update, delete: if hasRole('faculty'); // Or check for specific ownership
     }
+
+     /**
+     * @description   Manages student grades for internal assessments.
+     * @path          /grades/{gradeId}
+     * @allow         Faculty can create/update grades. Students can read their own.
+     */
+    match /grades/{gradeId} {
+      allow get: if hasRole('faculty') || isAdmin() || isOwner(resource.data.studentId);
+      allow list: if hasRole('faculty') || isAdmin() || (isSignedIn() && request.query.where.studentId == request.auth.uid);
+      allow create, update, delete: if hasRole('faculty');
+    }
   }
 }
