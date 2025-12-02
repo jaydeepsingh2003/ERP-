@@ -45,7 +45,6 @@ const roleCards = [
         description: 'Oversee and manage all aspects of the university ERP system.',
         buttons: [
             { label: 'Login', href: '/auth/login', variant: 'default' },
-            { label: 'Login with Google', href: '#', variant: 'outline' },
         ],
         icon: Users,
     },
@@ -54,7 +53,6 @@ const roleCards = [
         description: 'Manage courses, track attendance, and monitor student progress.',
         buttons: [
             { label: 'Login', href: '/auth/login', variant: 'default' },
-            { label: 'Login with Google', href: '#', variant: 'outline' },
         ],
         icon: Users,
     },
@@ -63,8 +61,6 @@ const roleCards = [
         description: 'Access your courses, view attendance, and track academic progress.',
         buttons: [
             { label: 'Login', href: '/auth/login', variant: 'default' },
-            { label: 'Login with Google', href: '#', variant: 'outline' },
-            { label: 'Sign up', href: '/auth/signup', variant: 'secondary' },
         ],
         icon: GraduationCap,
     }
@@ -119,7 +115,7 @@ export default function LandingPage() {
                 </p>
                 <div className="mt-8 flex justify-center gap-4">
                     <Button size="lg" asChild>
-                        <Link href="/auth/signup">Get Started</Link>
+                        <Link href="/apply">Get Started</Link>
                     </Button>
                     <Button size="lg" variant="outline" asChild>
                         <Link href="#features">Learn More</Link>

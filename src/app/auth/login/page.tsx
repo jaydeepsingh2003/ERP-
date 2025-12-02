@@ -95,14 +95,8 @@ export default function LoginPage() {
               </Button>
             </div>
           </form>
-          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-            Login with Google
-          </Button>
           <div className="mt-4 text-center text-sm">
-            Don&apos;t have an account?{' '}
-            <Link href="/auth/signup" className="underline">
-              Sign up
-            </Link>
+            Received an admission confirmation? Check your email for login details.
           </div>
         </div>
       </div>

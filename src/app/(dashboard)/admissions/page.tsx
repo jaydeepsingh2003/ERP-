@@ -24,11 +24,12 @@ import { reviewApplication, ReviewApplicationOutput } from '@/ai/flows/ai-applic
 import { Loader, Sparkles, ThumbsUp, ThumbsDown, FilePenLine } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, useQuery, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { collection, doc, updateDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { nanoid } from 'nanoid';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -53,12 +54,11 @@ function ApplicationRow({ application }: { application: any }) {
     const [isUpdating, setIsUpdating] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
 
-    const userDocRef = useMemoFirebase(() => {
-        if (!firestore || !application.studentRef) return null;
-        return doc(firestore, 'users', application.studentRef);
-    }, [firestore, application.studentRef]);
+    // Since studentRef is null for new applications, we can't look up user data.
+    // We will use the name from the form data.
+    const applicantName = application.formData?.fullName || 'Unknown Applicant';
+    const applicantEmail = application.formData?.email || 'No Email';
 
-    const { data: userData, isLoading: isUserLoading } = useDoc(userDocRef);
 
     const handleReview = async (app: any) => {
         setSelectedApp(app);
@@ -68,9 +68,11 @@ function ApplicationRow({ application }: { application: any }) {
         try {
             const applicationText = `
                 Program: ${app.formData.program}
-                Personal Statement: ${app.formData.statement}
-                Previous Education: ${app.formData.previousEducation}
-                Date of Birth: ${app.formData.dateOfBirth}
+                10th Marks: ${app.formData.marks10}%
+                12th Marks: ${app.formData.marks12}%
+                PCM Percentage: ${app.formData.pcmPercentage}%
+                Entrance Exam: ${app.formData.entranceExamName || 'N/A'}
+                Entrance Exam Rank: ${app.formData.entranceExamRank || 'N/A'}
             `;
             const result = await reviewApplication({ applicationText });
             setAiReview(result);
@@ -82,7 +84,102 @@ function ApplicationRow({ application }: { application: any }) {
         }
     };
 
-    const handleUpdateStatus = async (status: 'approved' | 'rejected' | 'in_review') => {
+    const handleApprove = async () => {
+        if (!selectedApp) return;
+
+        setIsUpdating(true);
+        const applicantEmail = selectedApp.formData.email;
+        const applicantName = selectedApp.formData.fullName;
+
+        // In a real app, this should be a securely generated random ID
+        const studentId = applicantEmail.split('@')[0] + nanoid(4); 
+        // This is a placeholder for a secure password generation and email sending mechanism
+        const tempPassword = nanoid(10);
+
+        try {
+            // 1. Create User Document
+            const userRef = doc(firestore, 'users', studentId);
+            const newUser = {
+                uid: studentId,
+                role: 'student',
+                email: applicantEmail,
+                displayName: applicantName,
+                phone: selectedApp.formData.mobileNumber,
+                photoURL: '',
+                profileCompleted: false,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            };
+            await setDoc(userRef, newUser);
+
+            // 2. Create Student Profile Document
+            const studentProfileRef = doc(firestore, 'students', studentId);
+            const newStudentProfile = {
+                userId: studentId,
+                admissionStatus: 'admitted',
+                program: selectedApp.formData.program,
+                batch: new Date().getFullYear().toString(),
+                documents: {},
+                personalInfo: {
+                    dateOfBirth: selectedApp.formData.dateOfBirth,
+                    address: selectedApp.formData.permanentAddress,
+                    guardianName: selectedApp.formData.fatherName,
+                    gender: selectedApp.formData.gender,
+                },
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            };
+            await setDoc(studentProfileRef, newStudentProfile);
+
+            // 3. Update Application Status and link studentRef
+            const appRef = doc(firestore, 'applications', selectedApp.id);
+            await updateDoc(appRef, {
+                status: 'approved',
+                studentRef: studentId,
+                updatedAt: serverTimestamp(),
+            });
+
+            // 4. Simulate sending an email with login details
+            console.log(`
+                ---- EMAIL SIMULATION ----
+                To: ${applicantEmail}
+                Subject: Your Application to CampusConnect has been Approved!
+
+                Dear ${applicantName},
+
+                Congratulations! We are pleased to inform you that your application for the ${selectedApp.formData.program} program has been approved.
+
+                You can now log in to the student portal using the following credentials:
+                Username: ${applicantEmail}
+                Temporary Password: ${tempPassword}
+
+                Please log in and change your password immediately.
+
+                Welcome to CampusConnect!
+                --------------------------
+            `);
+
+            toast({
+                title: 'Application Approved & User Created',
+                description: `${applicantName} is now an admitted student. A simulated email was logged to the console.`,
+            });
+            setSelectedApp(null);
+        } catch (e) {
+            console.error("Error during approval process:", e);
+            toast({
+                variant: 'destructive',
+                title: 'Approval Failed',
+                description: 'Could not approve the application or create the user.',
+            });
+            // Example of how to use the error emitter for a complex operation
+            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'users or students', operation: 'create', requestResourceData: { applicantEmail } }));
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+
+    const handleUpdateStatus = async (status: 'rejected' | 'in_review') => {
         if (!selectedApp) return;
 
         setIsUpdating(true);
@@ -99,11 +196,12 @@ function ApplicationRow({ application }: { application: any }) {
             setSelectedApp(null); // Close dialog on success
         } catch (error) {
             console.error("Error updating status:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Update Failed',
-                description: 'Could not update the application status.',
+            const permissionError = new FirestorePermissionError({
+                path: appRef.path,
+                operation: 'update',
+                requestResourceData: { status },
             });
+            errorEmitter.emit('permission-error', permissionError);
         } finally {
             setIsUpdating(false);
         }
@@ -114,7 +212,7 @@ function ApplicationRow({ application }: { application: any }) {
         <>
             <TableRow>
                 <TableCell className="font-medium">
-                    {isUserLoading ? <Loader className="animate-spin h-4 w-4" /> : (userData?.displayName || 'Unknown User')}
+                    {applicantName}
                 </TableCell>
                 <TableCell>{application.formData.program}</TableCell>
                 <TableCell>
@@ -133,7 +231,7 @@ function ApplicationRow({ application }: { application: any }) {
             <Dialog open={!!selectedApp} onOpenChange={(isOpen) => !isOpen && setSelectedApp(null)}>
                 <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
-                    <DialogTitle>Application Review: {userData?.displayName}</DialogTitle>
+                    <DialogTitle>Application Review: {selectedApp?.formData.fullName}</DialogTitle>
                     <DialogDescription>
                         AI-powered analysis for the application. Review and take action below.
                     </DialogDescription>
@@ -145,10 +243,11 @@ function ApplicationRow({ application }: { application: any }) {
                                 <CardTitle className="text-base">Applicant Details</CardTitle>
                             </CardHeader>
                             <CardContent className="text-sm space-y-2">
-                                <p><strong>Course:</strong> {selectedApp?.formData.program}</p>
-                                <p><strong>Email:</strong> {userData?.email}</p>
+                                <p><strong>Program:</strong> {selectedApp?.formData.program}</p>
+                                <p><strong>Email:</strong> {selectedApp?.formData.email}</p>
                                 <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
-                                <p><strong>Statement:</strong> "{selectedApp?.formData.statement}"</p>
+                                <p><strong>10th %:</strong> {selectedApp?.formData.marks10}</p>
+                                <p><strong>12th %:</strong> {selectedApp?.formData.marks12}</p>
                             </CardContent>
                         </Card>
 
@@ -192,7 +291,7 @@ function ApplicationRow({ application }: { application: any }) {
                      <div className="flex justify-end gap-2">
                          <Button variant="secondary" onClick={() => handleUpdateStatus('in_review')} disabled={isUpdating}><FilePenLine className="mr-2 h-4 w-4"/> In Review</Button>
                          <Button variant="destructive" onClick={() => handleUpdateStatus('rejected')} disabled={isUpdating}><ThumbsDown className="mr-2 h-4 w-4"/> Reject</Button>
-                         <Button onClick={() => handleUpdateStatus('approved')} disabled={isUpdating}><ThumbsUp className="mr-2 h-4 w-4"/> Approve</Button>
+                         <Button onClick={handleApprove} disabled={isUpdating}><ThumbsUp className="mr-2 h-4 w-4"/> Approve & Create User</Button>
                      </div>
                 </DialogFooter>
                 </DialogContent>

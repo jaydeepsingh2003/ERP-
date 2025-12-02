@@ -30,6 +30,14 @@ export function UserNav() {
       console.error('Error signing out:', error);
     }
   };
+  
+  if (!user) {
+    return (
+        <Button asChild>
+            <Link href="/auth/login">Login</Link>
+        </Button>
+    )
+  }
 
   return (
     <DropdownMenu>

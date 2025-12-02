@@ -76,7 +76,7 @@ const applicationSchema = z.object({
 type ApplicationFormValues = z.infer<typeof applicationSchema>;
 
 function AdmissionForm() {
-  const { firestore, user } = useFirebase();
+  const { firestore } = useFirebase();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -90,12 +90,12 @@ function AdmissionForm() {
       dateOfBirth: '',
       gender: '',
       category: '',
-      nationality: '',
+      nationality: 'Indian',
       domicile: '',
       bloodGroup: '',
       aadhaarNumber: '',
       mobileNumber: '',
-      email: user?.email || '',
+      email: '',
       permanentAddress: '',
       fatherName: '',
       motherName: '',
@@ -122,11 +122,11 @@ function AdmissionForm() {
   });
 
   const onSubmit: SubmitHandler<ApplicationFormValues> = async (data) => {
-    if (!firestore || !user) {
+    if (!firestore) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "You must be logged in to apply.",
+        description: "Could not connect to the database. Please try again later.",
       });
       return;
     }
@@ -143,7 +143,7 @@ function AdmissionForm() {
     }
 
     const applicationData = {
-      studentRef: user.uid,
+      studentRef: null, // No user yet, so this is null
       status: 'submitted',
       formData: {
         ...formData,
@@ -160,7 +160,7 @@ function AdmissionForm() {
 
       toast({
         title: "Application Submitted!",
-        description: "Your application has been received. We will review it shortly.",
+        description: "Your application has been received. We will review it shortly and contact you via email upon approval.",
       });
       form.reset();
     } catch (error) {
@@ -381,7 +381,6 @@ function AdmissionForm() {
 
 
 export default function ApplyPage() {
-    const { user } = useFirebase();
 
     return (
         <div className="flex flex-col min-h-screen bg-background">
@@ -393,16 +392,7 @@ export default function ApplyPage() {
              </header>
              <main className="flex-grow py-12 md:py-16">
                  <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                     { user ? <AdmissionForm /> : (
-                        <Card className="text-center p-8 max-w-lg mx-auto">
-                            <CardTitle>Please Login or Sign Up</CardTitle>
-                            <CardDescription className="mt-2">You need to be logged in to apply for admission.</CardDescription>
-                            <div className="mt-6 flex justify-center gap-4">
-                                <Button asChild><Link href="/auth/login">Login</Link></Button>
-                                <Button asChild variant="outline"><Link href="/auth/signup">Sign Up</Link></Button>
-                            </div>
-                        </Card>
-                    )}
+                     <AdmissionForm />
                  </div>
              </main>
         </div>

@@ -123,7 +123,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if false;
-      allow create: if isOwner(userId) && hasCorrectOwnerIds(userId);
+      allow create: if isOwner(userId) && hasCorrectOwnerIds(userId) || isAdmin();
       allow update: if isOwner(userId) && resource != null && ownerIdsAreImmutable();
       allow delete: if isOwner(userId) && resource != null;
     }
@@ -154,7 +154,8 @@ service cloud.firestore {
     match /students/{studentId} {
       allow get: if isAdmin() || isOwner(resource.data.userId);
       allow list: if isAdmin();
-      allow create, update: if isOwner(request.resource.data.userId);
+      allow create: if isAdmin();
+      allow update: if isOwner(request.resource.data.userId);
       allow delete: if false; // Soft deletes are preferred
     }
 
@@ -193,10 +194,10 @@ service cloud.firestore {
      * @principle     Role and field-based access control.
      */
     match /applications/{applicationId} {
-      allow get: if isAdmin() || isOwner(resource.data.studentRef) || isOwner(resource.data.assignedOfficer);
-      allow list: if isAdmin() || request.query.where.studentRef == request.auth.uid;
-      allow create: if isOwner(request.resource.data.studentRef);
-      allow update: if isAdmin() || isOwner(request.resource.data.assignedOfficer);
+      allow create: if true; // Public can submit applications
+      allow get: if isAdmin() || (isSignedIn() && isOwner(resource.data.studentRef));
+      allow list: if isAdmin();
+      allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 
