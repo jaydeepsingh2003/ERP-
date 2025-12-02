@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -117,27 +118,27 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
           <PlusCircle className="mr-2 h-4 w-4" /> New Timetable Request
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent className="sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>New Timetable Request</DialogTitle>
           <DialogDescription>Propose a weekly schedule for your courses.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-             <div className="overflow-x-auto">
+             <div className="overflow-x-auto border rounded-lg">
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="w-[100px]">Time</TableHead>
-                            {daysOfWeek.map(day => <TableHead key={day} className="capitalize">{day}</TableHead>)}
+                            <TableHead className="w-[120px] p-2">Time</TableHead>
+                            {daysOfWeek.map(day => <TableHead key={day} className="capitalize p-2">{day}</TableHead>)}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {timeSlots.map(slot => (
                             <TableRow key={slot}>
-                                <TableCell className="font-mono text-xs">{slot}</TableCell>
+                                <TableCell className="font-mono text-xs p-2">{slot}</TableCell>
                                 {daysOfWeek.map(day => (
-                                    <TableCell key={day}>
+                                    <TableCell key={day} className="p-1">
                                          <FormField
                                             control={form.control}
                                             name={`proposedTimetable.${day}-${slot}`}
@@ -150,6 +151,7 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
+                                                          <SelectItem value="">- None -</SelectItem>
                                                             {courses.map(course => (
                                                                 <SelectItem key={course.id} value={course.id}>{course.code}</SelectItem>
                                                             ))}
