@@ -71,6 +71,18 @@ export default function StudentDashboard() {
     return query(collection(firestore, 'grades'), where('studentId', '==', user.uid));
   }, [firestore, user]);
   const { data: grades, isLoading: isLoadingGrades } = useQuery(gradesQuery);
+  
+  // --- Course Data for mapping ---
+  const coursesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'courses');
+  }, [firestore]);
+  const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+  
+  const courseMap = React.useMemo(() => {
+    if (!courses) return new Map();
+    return new Map(courses.map(c => [c.id, { name: c.name, code: c.code }]));
+  }, [courses]);
 
 
   const { overallPercentage, coursesAttended } = React.useMemo(() => {
@@ -155,7 +167,7 @@ export default function StudentDashboard() {
           </div>
       </div>
       
-      <div className="grid gap-4 md:gap-8">
+      <div className="grid gap-4 md:gap-8 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center">
             <div className="grid gap-2">
@@ -210,6 +222,51 @@ export default function StudentDashboard() {
               </TableBody>
             </Table>
           </CardContent>
+        </Card>
+         <Card>
+            <CardHeader>
+                <CardTitle>Recent Grades</CardTitle>
+                <CardDescription>A summary of your latest assessment marks.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                 <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Course</TableHead>
+                            <TableHead className="text-center">IA 1</TableHead>
+                            <TableHead className="text-center">IA 2</TableHead>
+                            <TableHead className="text-center">Lab</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {isLoadingGrades || isLoadingCourses ? (
+                            <TableRow>
+                                <TableCell colSpan={4} className="text-center h-24">
+                                    <Loader className="mx-auto animate-spin" />
+                                </TableCell>
+                            </TableRow>
+                        ) : !grades || grades.length === 0 ? (
+                            <TableRow>
+                                <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                    No grades have been entered yet.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            grades.slice(0, 5).map(grade => (
+                                <TableRow key={grade.id}>
+                                    <TableCell>
+                                        <div className="font-medium">{courseMap.get(grade.courseId)?.code || 'N/A'}</div>
+                                        <div className="text-xs text-muted-foreground">{courseMap.get(grade.courseId)?.name || 'Unknown Course'}</div>
+                                    </TableCell>
+                                    <TableCell className="text-center font-mono">{grade.ia1 ?? '-'}</TableCell>
+                                    <TableCell className="text-center font-mono">{grade.ia2 ?? '-'}</TableCell>
+                                    <TableCell className="text-center font-mono">{grade.lab ?? '-'}</TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
         </Card>
       </div>
     </>
