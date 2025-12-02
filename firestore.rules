@@ -294,7 +294,8 @@ service cloud.firestore {
      */
     match /notifications/{notifId} {
       allow get, delete: if isOwner(resource.data.to);
-      allow list: if false; // Users should query for their own notifications, not list all.
+      // Allow a user to list notifications only if they are querying for their own UID.
+      allow list: if isSignedIn() && request.auth.uid == request.query.where.to;
       allow create: if hasRole('faculty') || isAdmin();
       // Allow user to only update the 'read' status
       allow update: if isOwner(resource.data.to) && request.resource.data.keys().hasOnly(['read']);
