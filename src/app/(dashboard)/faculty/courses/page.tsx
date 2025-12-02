@@ -9,12 +9,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useFirebase, useQuery, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, query, where, getDocs, doc } from 'firebase/firestore';
 import { Loader, Users, BookOpen } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -160,7 +160,7 @@ export default function MyCoursesPage() {
                 <TableRow>
                   <TableHead>Student ID</TableHead>
                   <TableHead>Student Name</TableHead>
-                  <TableHead>Email</TableHead>
+                  <TableHead className="hidden sm:table-cell">Email</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -188,7 +188,7 @@ export default function MyCoursesPage() {
                         <TableRow key={student.uid}>
                             <TableCell className="font-mono text-xs">{student.uid}</TableCell>
                             <TableCell className="font-medium">{student.displayName}</TableCell>
-                            <TableCell>{student.email}</TableCell>
+                            <TableCell className="hidden sm:table-cell">{student.email}</TableCell>
                             <TableCell className="text-right">
                                 <Button variant="outline" size="sm" asChild>
                                   <Link href={`/faculty/student/${student.uid}`}>View Profile</Link>

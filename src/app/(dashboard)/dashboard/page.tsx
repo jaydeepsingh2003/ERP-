@@ -46,8 +46,8 @@ function RecentApplicationRow({ application }: { application: any }) {
         return query(collection(application.firestore, 'users'), where('uid', '==', application.studentRef), limit(1));
     }, [application.studentRef, application.firestore]));
 
-    const applicantName = applicant?.[0]?.displayName || 'Loading...';
-    const applicantEmail = applicant?.[0]?.email || '';
+    const applicantName = applicant?.[0]?.displayName || application.formData?.fullName || 'Unknown Applicant';
+    const applicantEmail = applicant?.[0]?.email || application.formData?.email || 'No Email';
 
     return (
         <TableRow>
@@ -57,8 +57,8 @@ function RecentApplicationRow({ application }: { application: any }) {
                     {applicantEmail}
                 </div>
             </TableCell>
-            <TableCell className="hidden xl:table-column">{application.formData?.program}</TableCell>
-            <TableCell className="hidden xl:table-column">
+            <TableCell className="hidden xl:table-cell">{application.formData?.program}</TableCell>
+            <TableCell className="hidden sm:table-cell">
                 <Badge variant={statusVariant[application.status]}>{application.status.charAt(0).toUpperCase() + application.status.slice(1).replace('_', ' ')}</Badge>
             </TableCell>
             <TableCell className="text-right">
@@ -110,22 +110,20 @@ export default function Dashboard() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">Dashboard</h1>
       </div>
-      <div className="flex flex-1 rounded-lg mt-4" x-chunk="dashboard-01-chunk-0">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
-            {summaryCards.map((card, index) => (
-              <Card key={index}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.title}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{card.value}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {summaryCards.map((card, index) => (
+          <Card key={index}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                {card.title}
+              </CardTitle>
+              <card.icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{card.value}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
       <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
         <Card className="xl:col-span-2">
@@ -148,10 +146,10 @@ export default function Dashboard() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Student</TableHead>
-                  <TableHead className="hidden xl:table-column">
+                  <TableHead className="hidden xl:table-cell">
                     Program
                   </TableHead>
-                  <TableHead className="hidden xl:table-column">
+                  <TableHead className="hidden sm:table-cell">
                     Status
                   </TableHead>
                   <TableHead className="text-right">Date</TableHead>
@@ -205,7 +203,7 @@ export default function Dashboard() {
                                 </Avatar>
                                 <div className="grid gap-1 text-sm">
                                     <p className="font-medium">{faculty?.displayName}</p>
-                                    <p className="text-xs text-muted-foreground">{request.preferredSlots.join(', ')}</p>
+                                    <p className="text-xs text-muted-foreground">{request.reason}</p>
                                 </div>
                             </div>
                         )

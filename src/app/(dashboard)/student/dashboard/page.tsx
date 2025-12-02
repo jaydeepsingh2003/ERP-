@@ -176,25 +176,23 @@ export default function StudentDashboard() {
         <h1 className="text-lg font-semibold md:text-2xl">Student Dashboard</h1>
       </div>
       
-      <div className="flex flex-1 rounded-lg mt-6" x-chunk="dashboard-01-chunk-0">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
-            {summaryCards.map((card, index) => (
-              <Card key={index}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.title}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{card.value}</div>
-                  <p className="text-xs text-muted-foreground">
-                    {card.change}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {summaryCards.map((card, index) => (
+          <Card key={index}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                {card.title}
+              </CardTitle>
+              <card.icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{card.value}</div>
+              <p className="text-xs text-muted-foreground">
+                {card.change}
+              </p>
+            </CardContent>
+          </Card>
+        ))}
       </div>
       
       <div className="grid gap-4 md:gap-8 lg:grid-cols-2">
@@ -263,9 +261,9 @@ export default function StudentDashboard() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Course</TableHead>
-                            <TableHead className="text-center">IA 1</TableHead>
-                            <TableHead className="text-center">IA 2</TableHead>
-                            <TableHead className="text-center">Lab</TableHead>
+                            <TableHead className="text-center hidden sm:table-cell">IA 1</TableHead>
+                            <TableHead className="text-center hidden sm:table-cell">IA 2</TableHead>
+                            <TableHead className="text-center hidden sm:table-cell">Lab</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -286,11 +284,11 @@ export default function StudentDashboard() {
                                 <TableRow key={grade.id}>
                                     <TableCell>
                                         <div className="font-medium">{courseMap.get(grade.courseId)?.code || 'N/A'}</div>
-                                        <div className="text-xs text-muted-foreground">{courseMap.get(grade.courseId)?.name || 'Unknown Course'}</div>
+                                        <div className="text-xs text-muted-foreground hidden md:block">{courseMap.get(grade.courseId)?.name || 'Unknown Course'}</div>
                                     </TableCell>
-                                    <TableCell className="text-center font-mono">{grade.ia1 ?? '-'}</TableCell>
-                                    <TableCell className="text-center font-mono">{grade.ia2 ?? '-'}</TableCell>
-                                    <TableCell className="text-center font-mono">{grade.lab ?? '-'}</TableCell>
+                                    <TableCell className="text-center font-mono hidden sm:table-cell">{grade.ia1 ?? '-'}</TableCell>
+                                    <TableCell className="text-center font-mono hidden sm:table-cell">{grade.ia2 ?? '-'}</TableCell>
+                                    <TableCell className="text-center font-mono hidden sm:table-cell">{grade.lab ?? '-'}</TableCell>
                                 </TableRow>
                             ))
                         )}

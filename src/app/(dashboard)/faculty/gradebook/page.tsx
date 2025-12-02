@@ -140,7 +140,7 @@ function GradebookRow({ student, courseId, initialGrade, onGradeChange }: { stud
     return (
         <TableRow>
             <TableCell className="font-medium">{student.displayName}</TableCell>
-            <TableCell className="font-mono text-xs">{student.uid}</TableCell>
+            <TableCell className="font-mono text-xs hidden md:table-cell">{student.uid}</TableCell>
             <TableCell className="text-center">
                 <Input 
                     type="number" 
@@ -317,7 +317,7 @@ export default function FacultyGradebookPage() {
             <CardDescription>Select a program, semester, and course to view the gradebook and upload marks.</CardDescription>
             <div className="flex flex-col md:flex-row gap-4 pt-4">
                <Select onValueChange={handleProgramChange} value={selectedProgram || ''} disabled={isLoadingPrograms}>
-                    <SelectTrigger className="w-full md:w-[240px]">
+                    <SelectTrigger className="w-full md:w-auto md:min-w-[240px]">
                         <SelectValue placeholder={isLoadingPrograms ? "Loading..." : "Select Program (Branch)"} />
                     </SelectTrigger>
                     <SelectContent>
@@ -333,7 +333,7 @@ export default function FacultyGradebookPage() {
                     </SelectContent>
                 </Select>
                  <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={!selectedSemester}>
-                    <SelectTrigger className="w-full md:w-[280px]">
+                    <SelectTrigger className="w-full md:w-auto md:min-w-[280px]">
                         <SelectValue placeholder="Select Course" />
                     </SelectTrigger>
                     <SelectContent>
@@ -347,7 +347,7 @@ export default function FacultyGradebookPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Student Name</TableHead>
-                  <TableHead>UID</TableHead>
+                  <TableHead className="hidden md:table-cell">UID</TableHead>
                   <TableHead className="text-center">IA 1</TableHead>
                   <TableHead className="text-center">IA 2</TableHead>
                   <TableHead className="text-center">Lab</TableHead>

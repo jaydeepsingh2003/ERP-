@@ -134,22 +134,20 @@ export default function FacultyDashboard() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">Faculty Dashboard</h1>
       </div>
-       <div className="flex flex-1 rounded-lg mt-4" x-chunk="dashboard-01-chunk-0">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4 w-full">
-            {summaryCards.map((card, index) => (
-              <Card key={index}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.title}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{card.value}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {summaryCards.map((card, index) => (
+          <Card key={index}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                {card.title}
+              </CardTitle>
+              <card.icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{card.value}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
       <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
         <Card className="xl:col-span-2">
@@ -173,8 +171,8 @@ export default function FacultyDashboard() {
                 <TableRow>
                   <TableHead>Course Code</TableHead>
                   <TableHead>Course Name</TableHead>
-                  <TableHead>Program</TableHead>
-                  <TableHead className="text-right">Semester</TableHead>
+                  <TableHead className="hidden sm:table-cell">Program</TableHead>
+                  <TableHead className="text-right hidden sm:table-cell">Semester</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,8 +189,8 @@ export default function FacultyDashboard() {
                         <TableRow key={course.id}>
                             <TableCell>{course.code}</TableCell>
                             <TableCell>{course.name}</TableCell>
-                            <TableCell>{course.program}</TableCell>
-                            <TableCell className="text-right">{course.semester}</TableCell>
+                            <TableCell className="hidden sm:table-cell">{course.program}</TableCell>
+                            <TableCell className="text-right hidden sm:table-cell">{course.semester}</TableCell>
                         </TableRow>
                     ))
                 )}

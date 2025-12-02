@@ -269,14 +269,16 @@ function AdmissionForm() {
                         <SelectContent><SelectItem value="Passed">Passed</SelectItem><SelectItem value="Appearing">Appearing</SelectItem></SelectContent></Select>
                     <FormMessage /></FormItem>
                 )}/>
-                <div className="space-y-2 p-4 border rounded-md">
+                <div className="space-y-4 p-4 border rounded-md">
                      <h4 className="font-medium">Class 10th Details</h4>
-                     <FormField control={form.control} name="board10" render={({ field }) => (
-                        <FormItem><FormLabel>Board</FormLabel><FormControl><Input placeholder="e.g., CBSE" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="school10" render={({ field }) => (
-                        <FormItem><FormLabel>School Name</FormLabel><FormControl><Input placeholder="School Name & City" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
+                     <div className="grid md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="board10" render={({ field }) => (
+                            <FormItem><FormLabel>Board</FormLabel><FormControl><Input placeholder="e.g., CBSE" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name="school10" render={({ field }) => (
+                            <FormItem><FormLabel>School Name</FormLabel><FormControl><Input placeholder="School Name & City" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
+                     </div>
                      <div className="grid md:grid-cols-3 gap-4">
                         <FormField control={form.control} name="year10" render={({ field }) => (
                             <FormItem><FormLabel>Year of Passing</FormLabel><FormControl><Input placeholder="e.g., 2022" {...field} /></FormControl><FormMessage /></FormItem>
@@ -289,14 +291,16 @@ function AdmissionForm() {
                         )}/>
                      </div>
                 </div>
-                 <div className="space-y-2 p-4 border rounded-md">
+                 <div className="space-y-4 p-4 border rounded-md">
                      <h4 className="font-medium">Class 12th Details</h4>
-                     <FormField control={form.control} name="board12" render={({ field }) => (
-                        <FormItem><FormLabel>Board</FormLabel><FormControl><Input placeholder="e.g., State Board" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
-                    <FormField control={form.control} name="school12" render={({ field }) => (
-                        <FormItem><FormLabel>School/College Name</FormLabel><FormControl><Input placeholder="College Name & City" {...field} /></FormControl><FormMessage /></FormItem>
-                    )}/>
+                     <div className="grid md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="board12" render={({ field }) => (
+                            <FormItem><FormLabel>Board</FormLabel><FormControl><Input placeholder="e.g., State Board" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
+                        <FormField control={form.control} name="school12" render={({ field }) => (
+                            <FormItem><FormLabel>School/College Name</FormLabel><FormControl><Input placeholder="College Name & City" {...field} /></FormControl><FormMessage /></FormItem>
+                        )}/>
+                     </div>
                      <div className="grid md:grid-cols-3 gap-4">
                         <FormField control={form.control} name="year12" render={({ field }) => (
                             <FormItem><FormLabel>Year of Passing</FormLabel><FormControl><Input placeholder="e.g., 2024" {...field} /></FormControl><FormMessage /></FormItem>
@@ -390,7 +394,7 @@ export default function ApplyPage() {
                     <Link href="/">Back to Home</Link>
                 </Button>
              </header>
-             <main className="flex-grow py-12 md:py-16">
+             <main className="flex-grow py-8 md:py-12">
                  <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                      <AdmissionForm />
                  </div>

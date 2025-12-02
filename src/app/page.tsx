@@ -9,6 +9,7 @@ import { useFirebase } from '@/firebase';
 import { Loader, ArrowRight, BookOpen, CheckSquare, LayoutGrid, Users, GraduationCap } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { Badge } from '@/components/ui/badge';
 
 const heroImage = PlaceHolderImages.find(img => img.id === 'landing-hero');
 
@@ -73,7 +74,7 @@ export default function LandingPage() {
     <div className="flex flex-col min-h-screen bg-background">
       <header className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
         <Logo />
-        <nav className="hidden md:flex items-center space-x-4">
+        <nav className="hidden md:flex items-center space-x-2">
           <Button variant="ghost" asChild>
             <Link href="#features">Features</Link>
           </Button>
@@ -107,13 +108,14 @@ export default function LandingPage() {
                 />
             )}
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
-                <h1 className="text-4xl md:text-6xl font-bold text-foreground tracking-tight">
+                <Badge variant="outline" className="mb-4">AI-Powered University ERP</Badge>
+                <h1 className="text-4xl md:text-6xl font-bold text-foreground tracking-tighter">
                     The Future of Campus Management
                 </h1>
                 <p className="mt-4 max-w-2xl mx-auto text-lg md:text-xl text-muted-foreground">
                     CampusConnect ERP is an all-in-one, AI-powered platform to streamline university operations and enhance the educational experience.
                 </p>
-                <div className="mt-8 flex justify-center gap-4">
+                <div className="mt-8 flex flex-col sm:flex-row justify-center gap-4">
                     <Button size="lg" asChild>
                         <Link href="/apply">Get Started</Link>
                     </Button>
@@ -201,12 +203,12 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="bg-card border-t">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4">
           <Logo />
-          <p className="text-sm text-muted-foreground mt-4 sm:mt-0">
+          <p className="text-sm text-muted-foreground text-center sm:text-left">
             &copy; {new Date().getFullYear()} CampusConnect ERP. All rights reserved.
           </p>
-          <div className="flex gap-4 mt-4 sm:mt-0">
+          <div className="flex gap-2">
              <Button variant="ghost" size="sm" asChild><Link href="#">Privacy Policy</Link></Button>
              <Button variant="ghost" size="sm" asChild><Link href="#">Terms of Service</Link></Button>
           </div>
