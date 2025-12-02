@@ -77,7 +77,6 @@ const studentNavItems = [
     { href: "/student/obe", icon: Target, label: "OBE" },
     { href: "/student/my-grades", icon: GraduationCap, label: "My Grades" },
     { href: "/student/block-allocation", icon: CalendarCog, label: "My Schedule" },
-    { href: "/student/notifications", icon: Bell, label: "Notifications" },
     { href: "/student/profile", icon: User, label: "My Profile" },
 ];
 
