@@ -202,7 +202,7 @@ export default function FacultyDashboard() {
                     <div key={request.id} className="flex items-start gap-4 text-sm">
                         <div className="grid gap-1">
                             <p className="font-medium">Request for {request.reason}</p>
-                            <p className="text-xs text-muted-foreground">{Object.keys(request.proposedTimetable).length} slots proposed</p>
+                            <p className="text-xs text-muted-foreground">{request.proposedTimetable ? Object.keys(request.proposedTimetable).length : 0} slots proposed</p>
                         </div>
                         <div className="ml-auto">
                              <Badge variant={statusVariant[request.status]}>{request.status}</Badge>
