@@ -48,7 +48,7 @@ const timeSlots = [
 
 const requestSchema = z.object({
   reason: z.string().min(10, 'Please provide a reason for your request.'),
-  proposedTimetable: z.record(z.string(), z.string().optional()),
+  proposedTimetable: z.record(z.string().optional()),
 });
 
 type RequestFormValues = z.infer<typeof requestSchema>;
@@ -150,7 +150,6 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                            <SelectItem value="">- None -</SelectItem>
                                                             {courses.map(course => (
                                                                 <SelectItem key={course.id} value={course.id}>{course.code}</SelectItem>
                                                             ))}
