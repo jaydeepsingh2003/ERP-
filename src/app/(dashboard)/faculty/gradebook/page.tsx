@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from '@/components/ui/label';
 
-function UploadMarksDialog({ program, semester, course, disabled }: { program?: string, semester?: number, course?: string, disabled: boolean }) {
+function UploadMarksDialog({ program, semester, course, disabled }: { program?: string, semester?: number | string, course?: string, disabled: boolean }) {
     const { toast } = useToast();
 
     const handleUpload = () => {
@@ -93,41 +93,37 @@ export default function FacultyGradebookPage() {
 
     const { toast } = useToast();
     
-    // 1. Fetch all courses to get available programs and semesters
-    const allCoursesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'courses');
-    }, [firestore]);
+    const allCoursesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]);
     const { data: allCourses, isLoading: isLoadingAllCourses } = useQuery(allCoursesQuery);
     
-    // 2. Fetch all programs for the main filter
-    const programsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'programs');
-    }, [firestore]);
+    const programsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'programs') : null, [firestore]);
     const { data: programsData, isLoading: isLoadingPrograms } = useQuery(programsQuery);
 
-    const { semestersByProgram, coursesByProgramAndSem } = React.useMemo(() => {
-        if (!allCourses) return { semestersByProgram: {}, coursesByProgramAndSem: {} };
-        const semestersByProgram: { [key: string]: number[] } = {};
-        const coursesByProgramAndSem: { [key: string]: { [key: number]: any[] } } = {};
+    const studentsInProgramQuery = useMemoFirebase(() => {
+        if (!firestore || !selectedProgram) return null;
+        return query(collection(firestore, 'students'), where('program', '==', selectedProgram));
+    }, [firestore, selectedProgram]);
+    const { data: studentsInProgram, isLoading: isLoadingStudentsInProgram } = useQuery(studentsInProgramQuery);
 
-        allCourses.forEach(course => {
-            if (!semestersByProgram[course.program]) semestersByProgram[course.program] = [];
-            if (!semestersByProgram[course.program].includes(course.semester)) {
-                semestersByProgram[course.program].push(course.semester);
+    const { semesters, coursesBySemester } = React.useMemo(() => {
+        if (!allCourses || !studentsInProgram) return { semesters: [], coursesBySemester: {} };
+
+        const semesterSet = new Set<string>();
+        studentsInProgram.forEach(student => {
+            if (student.batch) {
+                semesterSet.add(student.batch);
             }
-            if (!coursesByProgramAndSem[course.program]) coursesByProgramAndSem[course.program] = {};
-            if (!coursesByProgramAndSem[course.program][course.semester]) coursesByProgramAndSem[course.program][course.semester] = [];
-            coursesByProgramAndSem[course.program][course.semester].push(course);
         });
         
-        for(const prog in semestersByProgram) {
-            semestersByProgram[prog].sort((a,b) => a-b);
-        }
+        const sortedSemesters = Array.from(semesterSet).sort();
 
-        return { semestersByProgram, coursesByProgramAndSem };
-    }, [allCourses]);
+        const coursesBySem: { [key: string]: any[] } = {};
+        sortedSemesters.forEach(sem => {
+            coursesBySem[sem] = allCourses.filter(course => course.program === selectedProgram && String(course.semester) === sem);
+        });
+
+        return { semesters: sortedSemesters, coursesBySemester };
+    }, [allCourses, studentsInProgram, selectedProgram]);
 
 
     React.useEffect(() => {
@@ -170,8 +166,7 @@ export default function FacultyGradebookPage() {
         fetchStudents();
     }, [selectedCourseId, selectedProgram, firestore, toast]);
 
-    const currentSemesters = selectedProgram ? semestersByProgram[selectedProgram] || [] : [];
-    const currentCourses = (selectedProgram && selectedSemester) ? coursesByProgramAndSem[selectedProgram]?.[parseInt(selectedSemester)] || [] : [];
+    const currentCourses = (selectedSemester && coursesBySemester) ? coursesBySemester[selectedSemester] || [] : [];
     const selectedCourse = allCourses?.find(c => c.id === selectedCourseId);
 
     const handleProgramChange = (program: string) => {
@@ -211,12 +206,12 @@ export default function FacultyGradebookPage() {
                         {programsData?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
-                 <Select onValueChange={handleSemesterChange} value={selectedSemester || ''} disabled={!selectedProgram}>
+                 <Select onValueChange={handleSemesterChange} value={selectedSemester || ''} disabled={!selectedProgram || isLoadingStudentsInProgram}>
                     <SelectTrigger className="w-full md:w-[180px]">
-                        <SelectValue placeholder="Select Semester" />
+                        <SelectValue placeholder={isLoadingStudentsInProgram ? "Loading..." : "Select Semester"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {currentSemesters.map(s => <SelectItem key={s} value={String(s)}>Semester {s}</SelectItem>)}
+                        {semesters.map(s => <SelectItem key={s} value={String(s)}>Semester {s}</SelectItem>)}
                     </SelectContent>
                 </Select>
                  <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={!selectedSemester}>
