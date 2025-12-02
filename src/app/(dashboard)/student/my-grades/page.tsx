@@ -12,8 +12,8 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -36,22 +36,31 @@ export default function StudentMyGradesPage() {
     const { firestore, user } = useFirebase();
     const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
 
-    // 1. Fetch student's profile to get their program
-    const studentProfileRef = useMemoFirebase(() => {
+    // 1. Fetch student's approved/enrolled applications to find their programs
+    const applicationsQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return doc(firestore, 'students', user.uid);
+        return query(
+            collection(firestore, 'applications'), 
+            where('studentRef', '==', user.uid),
+            where('status', 'in', ['admitted', 'enrolled'])
+        );
     }, [firestore, user]);
-    const { data: studentProfile, isLoading: isLoadingProfile } = useDoc(studentProfileRef);
-    const studentProgram = studentProfile?.program;
+    const { data: applications, isLoading: isLoadingApps } = useQuery(applicationsQuery);
 
-    // 2. Fetch all courses that match the student's program
+    const approvedPrograms = React.useMemo(() => {
+        if (!applications) return [];
+        const programSet = new Set(applications.map(app => app.formData.program));
+        return Array.from(programSet);
+    }, [applications]);
+
+    // 2. Fetch all courses that match the student's approved programs
     const coursesQuery = useMemoFirebase(() => {
-        if (!firestore || !studentProgram) return null;
-        return query(collection(firestore, 'courses'), where('program', '==', studentProgram));
-    }, [firestore, studentProgram]);
+        if (!firestore || approvedPrograms.length === 0) return null;
+        return query(collection(firestore, 'courses'), where('program', 'in', approvedPrograms));
+    }, [firestore, approvedPrograms]);
     const { data: enrolledCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-    const isLoading = isLoadingProfile || isLoadingCourses;
+    const isLoading = isLoadingApps || isLoadingCourses;
 
   return (
     <>
@@ -61,17 +70,17 @@ export default function StudentMyGradesPage() {
       <Card>
           <CardHeader>
             <CardTitle>View Grades by Course</CardTitle>
-            <CardDescription>Select a course to see your marks and assessment statuses.</CardDescription>
+            <CardDescription>Select one of your enrolled courses to see your marks and assessment statuses.</CardDescription>
             <div className="pt-4">
                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoading}>
                     <SelectTrigger className="w-full md:w-[320px]">
                         <SelectValue placeholder={isLoading ? "Loading courses..." : "Select a Course"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {isLoadingCourses ? (
+                        {isLoading ? (
                             <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
                         ) : enrolledCourses?.length === 0 ? (
-                            <SelectItem value="none" disabled>No courses found</SelectItem>
+                            <SelectItem value="none" disabled>No enrolled courses found</SelectItem>
                         ) : (
                             enrolledCourses?.map(course => (
                                 <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
