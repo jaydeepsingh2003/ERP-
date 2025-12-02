@@ -83,12 +83,12 @@ const facultyNavItems = [
     { href: "/faculty/dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { href: "/faculty/courses", icon: BookOpen, label: "My Courses" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
-    { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
-    { href: "/faculty/gradebook", icon: BookCopy, label: "Gradebook" },
-    { href: "/faculty/obe", icon: Target, label: "My OBE" },
-    { href: "/faculty/block-allocation", icon: CalendarCog, label: "My Schedule" },
     { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
-    { href: "/faculty/assignment-generation", icon: ClipboardPenLine, label: "Assignment Generation" },
+    { href: "/faculty/block-allocation", icon: CalendarCog, label: "My Schedule" },
+    { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
+    { href: "/faculty/assignment-generation", icon: ClipboardPenLine, label: "AI Assignment Generator" },
+    { href: "/faculty/gradebook", icon: BookCopy, label: "Gradebook" },
+    { href: "/faculty/obe", icon: Target, label: "OBE Dashboard" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

@@ -61,7 +61,7 @@ export default function FacultyDashboard() {
     }, [firestore, assignedCourseIds]);
     const { data: assignedCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-    // 3. Fetch students for each course to get a total count
+    // 3. Fetch all students to calculate total enrollment in the faculty's programs
     const { data: students, isLoading: isLoadingStudents } = useQuery(useMemoFirebase(() => {
         if (!firestore || !assignedCourses) return null;
         const programNames = [...new Set(assignedCourses.map(c => c.program))];
@@ -81,24 +81,12 @@ export default function FacultyDashboard() {
         if (!firestore || !user) return null;
         return query(collection(firestore, 'timetableRequests'), where('by', '==', user.uid));
     }, [firestore, user]));
+    
+    // Calculate total students across all programs the faculty teaches in
+    const totalStudents = React.useMemo(() => students?.length || 0, [students]);
 
-    const courseMap = React.useMemo(() => {
-        if (!assignedCourses) return new Map();
-        return new Map(assignedCourses.map(c => [c.id, c]));
-    }, [assignedCourses]);
-
-    const studentCountPerCourse = React.useMemo(() => {
-        if (!students || !assignedCourses) return new Map();
-        const countMap = new Map<string, number>();
-        assignedCourses.forEach(course => {
-            const count = students.filter(s => s.program === course.program).length;
-            countMap.set(course.id, count);
-        });
-        return countMap;
-    }, [students, assignedCourses]);
-
-    const { avgAttendance, totalStudents } = React.useMemo(() => {
-        if (!attendanceData || attendanceData.length === 0) return { avgAttendance: 0, totalStudents: 0 };
+    const { avgAttendance } = React.useMemo(() => {
+        if (!attendanceData || attendanceData.length === 0) return { avgAttendance: 0 };
         let totalPresent = 0;
         let totalPossible = 0;
         
@@ -112,13 +100,10 @@ export default function FacultyDashboard() {
             });
         });
         
-        const totalStudentCount = Array.from(studentCountPerCourse.values()).reduce((acc, count) => acc + count, 0);
-
         return {
             avgAttendance: totalPossible > 0 ? Math.round((totalPresent / totalPossible) * 100) : 0,
-            totalStudents: totalStudentCount
         };
-    }, [attendanceData, studentCountPerCourse]);
+    }, [attendanceData]);
 
     const isLoading = isLoadingFaculty || isLoadingCourses || isLoadingStudents || isLoadingAttendance || isLoadingRequests;
 
@@ -175,7 +160,7 @@ export default function FacultyDashboard() {
                   <TableHead>Course Code</TableHead>
                   <TableHead>Course Name</TableHead>
                   <TableHead>Program</TableHead>
-                  <TableHead className="text-right">Enrolled Students</TableHead>
+                  <TableHead className="text-right">Semester</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -193,7 +178,7 @@ export default function FacultyDashboard() {
                             <TableCell>{course.code}</TableCell>
                             <TableCell>{course.name}</TableCell>
                             <TableCell>{course.program}</TableCell>
-                            <TableCell className="text-right">{studentCountPerCourse.get(course.id) || 0}</TableCell>
+                            <TableCell className="text-right">{course.semester}</TableCell>
                         </TableRow>
                     ))
                 )}

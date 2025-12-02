@@ -4,9 +4,9 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader, User, Mail, Phone, GraduationCap, Calendar, Info, FileText } from 'lucide-react';
-import { useFirebase, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { Loader, User, Mail, Phone, GraduationCap, Calendar, Info, FileText, BookOpen } from 'lucide-react';
+import { useFirebase, useDoc, useQuery, useMemoFirebase } from '@/firebase';
+import { doc, collection, query, where } from 'firebase/firestore';
 import { format } from 'date-fns';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
@@ -35,7 +35,15 @@ export default function StudentProfilePage({ params }: { params: { studentId: st
   }, [firestore, studentId]);
   const { data: studentProfileData, isLoading: isLoadingProfile } = useDoc(studentProfileRef);
   
-  const isLoading = isLoadingUser || isLoadingProfile;
+  // Fetch courses that match the student's program
+  const coursesQuery = useMemoFirebase(() => {
+    if (!firestore || !studentProfileData?.program) return null;
+    return query(collection(firestore, 'courses'), where('program', '==', studentProfileData.program));
+  }, [firestore, studentProfileData]);
+  const { data: enrolledCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+
+
+  const isLoading = isLoadingUser || isLoadingProfile || isLoadingCourses;
   
   if (isLoading) {
     return <div className="flex h-full items-center justify-center"><Loader className="animate-spin" /></div>;
@@ -111,6 +119,23 @@ export default function StudentProfilePage({ params }: { params: { studentId: st
                             <p className="font-semibold capitalize">{studentProfileData?.admissionStatus?.replace('_', ' ') || 'N/A'}</p>
                         </div>
                     </div>
+                </CardContent>
+            </Card>
+            
+            <Card>
+                 <CardHeader>
+                    <CardTitle>Enrolled Courses</CardTitle>
+                    <CardDescription>Courses the student is enrolled in based on their program.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {isLoadingCourses ? <Loader className="animate-spin" /> :
+                     !enrolledCourses || enrolledCourses.length === 0 ? <p className="text-sm text-muted-foreground">No courses found for this student's program.</p> :
+                     <div className="flex flex-wrap gap-2">
+                        {enrolledCourses.map(course => (
+                            <Badge key={course.id} variant="secondary">{course.code} - {course.name}</Badge>
+                        ))}
+                     </div>
+                    }
                 </CardContent>
             </Card>
 
