@@ -294,10 +294,8 @@ service cloud.firestore {
      */
     match /notifications/{notifId} {
       allow get, delete: if isOwner(resource.data.to);
-      // Allow a user to list notifications only if they are querying for their own UID.
-      allow list: if isSignedIn() && request.auth.uid == request.query.where.to;
+      allow list: if isAdmin() || (isSignedIn() && request.query.where.to == request.auth.uid);
       allow create: if hasRole('faculty') || isAdmin();
-      // Allow user to only update the 'read' status
       allow update: if isOwner(resource.data.to) && request.resource.data.keys().hasOnly(['read']);
     }
 
@@ -353,3 +351,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
