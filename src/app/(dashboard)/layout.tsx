@@ -86,6 +86,7 @@ const facultyNavItems = [
     { href: "/faculty/timetable", icon: CalendarIcon, label: "My Timetable" },
     { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
     { href: "/faculty/assignment-generation", icon: ClipboardPenLine, label: "Assignment Generation" },
+    { href: "/faculty/block-allocation", icon: CalendarCog, label: "Block Allocation" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
