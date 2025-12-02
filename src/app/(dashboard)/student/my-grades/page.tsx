@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -14,15 +13,16 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { Loader } from 'lucide-react';
+import { Loader, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 // Placeholder data - replace with actual data fetching
 const placeholderGrades = [
-    { id: '1', assessment: 'Quiz 1: Introduction', marks: 85, maxMarks: 100, status: 'Graded' },
-    { id: '2', assessment: 'Mid-Term Exam', marks: 78, maxMarks: 100, status: 'Graded' },
-    { id: '3', assessment: 'Assignment 1: Data Structures', marks: null, maxMarks: 50, status: 'Submitted' },
+    { id: '1', assessment: 'Quiz 1', marks: 85, maxMarks: 100, status: 'Graded' },
+    { id: '2', assessment: 'Mid-Term', marks: 78, maxMarks: 100, status: 'Graded' },
+    { id: '3', assessment: 'Assignment 1', marks: 42, maxMarks: 50, status: 'Graded' },
     { id: '4', assessment: 'Final Exam', marks: null, maxMarks: 100, status: 'Upcoming' },
 ];
 
@@ -59,6 +59,23 @@ export default function StudentMyGradesPage() {
         return query(collection(firestore, 'courses'), where('program', 'in', approvedPrograms));
     }, [firestore, approvedPrograms]);
     const { data: enrolledCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
+    
+    const { chartData, averageScore } = React.useMemo(() => {
+        if (!selectedCourseId) return { chartData: [], averageScore: 0 };
+
+        const gradedAssessments = placeholderGrades.filter(g => g.status === 'Graded' && g.marks !== null);
+        
+        const dataForChart = gradedAssessments.map(g => ({
+            name: g.assessment,
+            score: Math.round((g.marks! / g.maxMarks) * 100),
+        }));
+
+        const totalPercentage = dataForChart.reduce((acc, item) => acc + item.score, 0);
+        const avg = dataForChart.length > 0 ? Math.round(totalPercentage / dataForChart.length) : 0;
+
+        return { chartData: dataForChart, averageScore: avg };
+    }, [selectedCourseId]);
+
 
     const isLoading = isLoadingApps || isLoadingCourses;
 
@@ -67,9 +84,54 @@ export default function StudentMyGradesPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">My Grades</h1>
       </div>
+
+       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
+          <CardHeader>
+            <CardTitle>Course Performance</CardTitle>
+            <CardDescription>Your assessment scores for the selected course.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {!selectedCourseId ? (
+                 <div className="flex h-[300px] flex-col items-center justify-center text-center text-muted-foreground">
+                    <p>Select a course to see your performance chart.</p>
+                </div>
+            ) : (
+                <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis unit="%" />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
+                    <Bar dataKey="score" fill="hsl(var(--primary))" name="Score" radius={[4, 4, 0, 0]} />
+                </BarChart>
+                </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="lg:col-span-3">
+            <CardHeader>
+                <CardTitle>Course Average</CardTitle>
+                <CardDescription>Your average score in the selected course.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="flex h-full flex-col items-center justify-center">
+                    {!selectedCourseId ? (
+                        <p className="text-muted-foreground text-sm">Select a course to view average</p>
+                    ) : (
+                        <>
+                         <div className="text-5xl font-bold">{averageScore}%</div>
+                         <p className="text-xs text-muted-foreground mt-2">Based on all graded assessments</p>
+                        </>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+      </div>
+
       <Card>
           <CardHeader>
-            <CardTitle>View Grades by Course</CardTitle>
+            <CardTitle>Gradebook Details</CardTitle>
             <CardDescription>Select one of your enrolled courses to see your marks and assessment statuses.</CardDescription>
             <div className="pt-4">
                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoading}>
