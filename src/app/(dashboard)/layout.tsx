@@ -80,7 +80,7 @@ const studentNavItems = [
 
 const facultyNavItems = [
     { href: "/faculty/dashboard", icon: LayoutDashboard, label: "Dashboard" },
-    { href: "/faculty/courses", icon: BookOpen, label: "Student Enrollments" },
+    { href: "/faculty/courses", icon: BookOpen, label: "My Courses" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
     { href: "/faculty/obe", icon: Target, label: "My OBE" },
     { href: "/faculty/block-allocation", icon: CalendarCog, label: "My Schedule" },

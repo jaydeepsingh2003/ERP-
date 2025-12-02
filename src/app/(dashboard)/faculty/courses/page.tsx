@@ -10,19 +10,19 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirebase, useQuery, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, query, where, getDocs, doc } from 'firebase/firestore';
-import { Loader } from 'lucide-react';
+import { Loader, Users, BookOpen } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
-export default function StudentEnrollmentsPage() {
+export default function MyCoursesPage() {
     const { firestore, user } = useFirebase();
     const { toast } = useToast();
     const [selectedCourseId, setSelectedCourseId] = React.useState<string | null>(null);
-    const [students, setStudents] = React.useState<any[]>([]);
+    const [studentsInSelectedCourse, setStudentsInSelectedCourse] = React.useState<any[]>([]);
     const [isLoadingStudents, setIsLoadingStudents] = React.useState(false);
     
     // 1. Fetch faculty's profile to get assigned courses
@@ -39,23 +39,40 @@ export default function StudentEnrollmentsPage() {
     }, [firestore, facultyProfile]);
     const { data: myCourses, isLoading: isLoadingCourses } = useQuery(facultyCoursesQuery);
 
+    // 3. Fetch all student profiles to calculate enrollment counts
+    const allStudentsQuery = useMemoFirebase(() => {
+        if(!firestore) return null;
+        return collection(firestore, 'students');
+    }, [firestore]);
+    const { data: allStudents, isLoading: isLoadingAllStudents } = useQuery(allStudentsQuery);
+    
+    const courseEnrollmentCounts = React.useMemo(() => {
+        const counts = new Map<string, number>();
+        if (!myCourses || !allStudents) return counts;
+
+        myCourses.forEach(course => {
+            const enrolledCount = allStudents.filter(student => student.program === course.program).length;
+            counts.set(course.id, enrolledCount);
+        });
+        return counts;
+    }, [myCourses, allStudents]);
 
     React.useEffect(() => {
-        const fetchStudents = async () => {
+        const fetchStudentsForCourse = async () => {
             if (!firestore || !selectedCourseId) {
-                setStudents([]);
+                setStudentsInSelectedCourse([]);
                 return;
             };
 
             const selectedCourse = myCourses?.find(c => c.id === selectedCourseId);
             if (!selectedCourse || !selectedCourse.program) {
                 toast({ variant: 'destructive', title: 'Error', description: 'Selected course does not have a program assigned.' });
-                setStudents([]);
+                setStudentsInSelectedCourse([]);
                 return;
             }
 
             setIsLoadingStudents(true);
-            setStudents([]);
+            setStudentsInSelectedCourse([]);
             
             try {
                 // Query student profiles who are enrolled in the same program as the course
@@ -65,7 +82,7 @@ export default function StudentEnrollmentsPage() {
                 const studentUserIds = profileSnapshot.docs.map(d => d.data().userId);
                 
                 if (studentUserIds.length === 0) {
-                     setStudents([]);
+                     setStudentsInSelectedCourse([]);
                      setIsLoadingStudents(false);
                      return;
                 }
@@ -75,8 +92,8 @@ export default function StudentEnrollmentsPage() {
                 const usersSnapshot = await getDocs(usersQuery);
 
                 const studentList = usersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                setStudentsInSelectedCourse(studentList);
 
-                setStudents(studentList);
             } catch (error) {
                 console.error("Error fetching students for course:", error);
                 toast({ variant: 'destructive', title: 'Error', description: 'Could not load student roster for this course.' });
@@ -85,38 +102,57 @@ export default function StudentEnrollmentsPage() {
             }
         };
 
-        fetchStudents();
+        fetchStudentsForCourse();
     }, [selectedCourseId, firestore, toast, myCourses]);
 
-    const isLoadingData = isLoadingFacultyProfile || isLoadingCourses;
+    const isLoadingData = isLoadingFacultyProfile || isLoadingCourses || isLoadingAllStudents;
 
   return (
     <>
       <div className="flex items-center">
-        <h1 className="text-lg font-semibold md:text-2xl">Student Enrollments</h1>
+        <h1 className="text-lg font-semibold md:text-2xl">My Courses</h1>
       </div>
+
+       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {isLoadingData ? (
+             Array.from({ length: 3 }).map((_, i) => (
+                <Card key={i}><CardHeader><Loader className="animate-spin"/></CardHeader></Card>
+             ))
+          ) : myCourses && myCourses.length > 0 ? (
+            myCourses.map(course => (
+                 <Card 
+                    key={course.id} 
+                    className={cn("cursor-pointer hover:bg-muted/50 transition-colors", selectedCourseId === course.id && "ring-2 ring-primary")}
+                    onClick={() => setSelectedCourseId(course.id)}
+                 >
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-lg">
+                            <BookOpen className="h-5 w-5 text-primary"/>
+                            {course.code}: {course.name}
+                        </CardTitle>
+                        <CardDescription>{course.program}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Users className="h-4 w-4"/>
+                            <span>{courseEnrollmentCounts.get(course.id) || 0} students enrolled</span>
+                        </div>
+                    </CardContent>
+                </Card>
+            ))
+          ) : (
+            <div className="md:col-span-3 text-center text-muted-foreground py-8">No courses assigned to you.</div>
+          )}
+       </div>
+
       <Card>
           <CardHeader>
-            <CardTitle>Course Roster</CardTitle>
-            <CardDescription>Select one of your courses to view the list of enrolled students based on their program.</CardDescription>
-            <div className="pt-4">
-                <Select onValueChange={setSelectedCourseId} value={selectedCourseId || ''} disabled={isLoadingData}>
-                    <SelectTrigger className="w-full md:w-[320px]">
-                        <SelectValue placeholder={isLoadingData ? "Loading your courses..." : "Select a Course"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {isLoadingData ? (
-                            <div className="flex items-center justify-center p-2"><Loader className="animate-spin h-4 w-4" /></div>
-                        ) : myCourses?.length === 0 ? (
-                            <SelectItem value="none" disabled>No courses assigned to you</SelectItem>
-                        ) : (
-                            myCourses?.map(course => (
-                                <SelectItem key={course.id} value={course.id}>{course.code} - {course.name}</SelectItem>
-                            ))
-                        )}
-                    </SelectContent>
-                </Select>
-            </div>
+            <CardTitle>Student Roster</CardTitle>
+            <CardDescription>
+                {selectedCourseId 
+                    ? `Students enrolled in the program for ${myCourses?.find(c => c.id === selectedCourseId)?.code}.`
+                    : "Select a course above to view the list of enrolled students."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
@@ -141,14 +177,14 @@ export default function StudentEnrollmentsPage() {
                             Please select a course to view the roster.
                         </TableCell>
                     </TableRow>
-                 ) : students.length === 0 ? (
+                 ) : studentsInSelectedCourse.length === 0 ? (
                      <TableRow>
                         <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
                             No students are enrolled in this course's program.
                         </TableCell>
                     </TableRow>
                  ) : (
-                    students.map(student => (
+                    studentsInSelectedCourse.map(student => (
                         <TableRow key={student.uid}>
                             <TableCell className="font-mono text-xs">{student.uid}</TableCell>
                             <TableCell className="font-medium">{student.displayName}</TableCell>
