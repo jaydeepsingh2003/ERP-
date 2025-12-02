@@ -23,8 +23,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
+import { useFirebase, useQuery, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { collection, doc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 import { generateAssessmentQuestions, GenerateAssessmentQuestionsOutput, GenerateAssessmentQuestionsInput } from '@/ai/flows/ai-generate-assessment-questions';
 import {
   Accordion,
@@ -35,6 +35,7 @@ import {
 
 function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: any[], isLoadingCourses: boolean }) {
   const { toast } = useToast();
+  const { firestore } = useFirebase();
   const [open, setOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssessmentQuestionsOutput | null>(null);
@@ -44,6 +45,7 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
   const [questionType, setQuestionType] = React.useState<GenerateAssessmentQuestionsInput['questionType']>('multiple-choice');
   const [numQuestions, setNumQuestions] = React.useState<number>(3);
   const [difficulty, setDifficulty] = React.useState<GenerateAssessmentQuestionsInput['difficulty']>('medium');
+  const [assessmentTitle, setAssessmentTitle] = React.useState('');
   
   const selectedCourse = myCourses.find(c => c.id === selectedCourseId);
   const cloOptions = selectedCourse?.clo || [];
@@ -71,6 +73,37 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
       setIsLoading(false);
     }
   };
+
+  const handleSaveAssessment = async () => {
+    if (!firestore || !selectedCourseId || !assessmentTitle || !generatedQuestions) {
+        toast({variant: 'destructive', title: 'Error', description: 'Please provide a title and generate questions before saving.'});
+        return;
+    }
+
+    const assessmentData = {
+        courseId: selectedCourseId,
+        title: assessmentTitle,
+        totalMarks: generatedQuestions.questions.length * 10, // Assuming 10 marks per question
+        questions: generatedQuestions.questions,
+        createdAt: serverTimestamp(),
+    };
+
+    const assessmentsRef = collection(firestore, 'assessments');
+
+    try {
+        await addDoc(assessmentsRef, assessmentData);
+        toast({ title: "Assessment Saved", description: `${assessmentTitle} has been created.`});
+        setOpen(false);
+    } catch (error) {
+        console.error("Error saving assessment:", error);
+        const permissionError = new FirestorePermissionError({
+            path: assessmentsRef.path,
+            operation: 'create',
+            requestResourceData: assessmentData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+    }
+  }
   
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -81,11 +114,15 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
         <DialogHeader>
           <DialogTitle>AI Assessment Generator</DialogTitle>
           <DialogDescription>
-            Generate a new assessment by selecting a course and one of its learning outcomes.
+            Generate and save a new assessment for one of your courses.
           </DialogDescription>
         </DialogHeader>
         <div className="grid md:grid-cols-2 gap-6 py-4 items-start">
             <div className="space-y-4">
+                 <div className="space-y-2">
+                    <Label>Assessment Title</Label>
+                    <Input placeholder="e.g., Quiz 1" value={assessmentTitle} onChange={e => setAssessmentTitle(e.target.value)} />
+                </div>
                 <div className="space-y-2">
                     <Label>Course</Label>
                     <Select onValueChange={setSelectedCourseId} value={selectedCourseId} disabled={isLoadingCourses || isLoading}>
@@ -131,7 +168,7 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
                     </Select>
                 </div>
                  <Button onClick={handleGenerate} disabled={isLoading || !selectedCLO}>
-                    {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Now</>}
+                    {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Questions</>}
                 </Button>
             </div>
             <Card className="min-h-[300px]">
@@ -165,6 +202,7 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
         </div>
         <DialogFooter>
           <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+          <Button onClick={handleSaveAssessment} disabled={!generatedQuestions}>Save Assessment</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -187,7 +225,24 @@ export default function FacultyAssessmentsPage() {
     }, [firestore, facultyProfile]);
     const { data: myCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
     
-    const isLoading = isLoadingFacultyProfile || isLoadingCourses;
+    const assessmentsQuery = useMemoFirebase(() => {
+        if (!firestore || !facultyProfile?.courses || facultyProfile.courses.length === 0) return null;
+        return query(collection(firestore, 'assessments'), where('courseId', 'in', facultyProfile.courses));
+    }, [firestore, facultyProfile]);
+    const { data: assessments, isLoading: isLoadingAssessments } = useQuery(assessmentsQuery);
+
+    const assessmentsByCourse = React.useMemo(() => {
+        if (!assessments) return new Map();
+        const map = new Map<string, any[]>();
+        assessments.forEach(assessment => {
+            const courseAssessments = map.get(assessment.courseId) || [];
+            courseAssessments.push(assessment);
+            map.set(assessment.courseId, courseAssessments);
+        });
+        return map;
+    }, [assessments]);
+
+    const isLoading = isLoadingFacultyProfile || isLoadingCourses || isLoadingAssessments;
 
   return (
     <>
@@ -203,16 +258,29 @@ export default function FacultyAssessmentsPage() {
         <CardContent>
             {isLoading ? <div className="flex justify-center p-8"><Loader className="animate-spin" /></div> :
             <Accordion type="multiple" className="w-full">
-                {(myCourses || []).map(course => (
+                {(myCourses || []).map(course => {
+                    const courseAssessments = assessmentsByCourse.get(course.id) || [];
+                    return (
                     <AccordionItem key={course.id} value={course.id}>
                         <AccordionTrigger>{course.code} - {course.name}</AccordionTrigger>
                         <AccordionContent>
-                           <div className="text-center text-muted-foreground p-8">
-                             No assessments created for this course yet.
-                           </div>
+                           {courseAssessments.length > 0 ? (
+                                <div className="space-y-2 pl-4">
+                                    {courseAssessments.map(assessment => (
+                                        <div key={assessment.id} className="border p-3 rounded-md">
+                                            <p className="font-semibold">{assessment.title}</p>
+                                            <p className="text-sm text-muted-foreground">{assessment.questions.length} questions, {assessment.totalMarks} total marks.</p>
+                                        </div>
+                                    ))}
+                                </div>
+                           ) : (
+                                <div className="text-center text-muted-foreground p-8">
+                                    No assessments created for this course yet.
+                                </div>
+                           )}
                         </AccordionContent>
                     </AccordionItem>
-                ))}
+                )})}
              </Accordion>
             }
         </CardContent>

@@ -13,18 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { Loader, TrendingUp } from 'lucide-react';
+import { Loader } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-// Placeholder data - replace with actual data fetching
-const placeholderGrades = [
-    { id: '1', assessment: 'Quiz 1', marks: 85, maxMarks: 100, status: 'Graded' },
-    { id: '2', assessment: 'Mid-Term', marks: 78, maxMarks: 100, status: 'Graded' },
-    { id: '3', assessment: 'Assignment 1', marks: 42, maxMarks: 50, status: 'Graded' },
-    { id: '4', assessment: 'Final Exam', marks: null, maxMarks: 100, status: 'Upcoming' },
-];
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'outline' } = {
   Graded: 'default',
@@ -42,7 +32,7 @@ export default function StudentMyGradesPage() {
         return query(
             collection(firestore, 'applications'), 
             where('studentRef', '==', user.uid),
-            where('status', 'in', ['admitted', 'enrolled'])
+            where('status', 'in', ['approved', 'admitted', 'enrolled'])
         );
     }, [firestore, user]);
     const { data: applications, isLoading: isLoadingApps } = useQuery(applicationsQuery);
@@ -60,22 +50,12 @@ export default function StudentMyGradesPage() {
     }, [firestore, approvedPrograms]);
     const { data: enrolledCourses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
     
-    const { chartData, averageScore } = React.useMemo(() => {
-        if (!selectedCourseId) return { chartData: [], averageScore: 0 };
-
-        const gradedAssessments = placeholderGrades.filter(g => g.status === 'Graded' && g.marks !== null);
-        
-        const dataForChart = gradedAssessments.map(g => ({
-            name: g.assessment,
-            score: Math.round((g.marks! / g.maxMarks) * 100),
-        }));
-
-        const totalPercentage = dataForChart.reduce((acc, item) => acc + item.score, 0);
-        const avg = dataForChart.length > 0 ? Math.round(totalPercentage / dataForChart.length) : 0;
-
-        return { chartData: dataForChart, averageScore: avg };
-    }, [selectedCourseId]);
-
+    // 3. Fetch assessments for the selected course
+    const assessmentsQuery = useMemoFirebase(() => {
+        if (!firestore || !selectedCourseId) return null;
+        return query(collection(firestore, 'assessments'), where('courseId', '==', selectedCourseId));
+    }, [firestore, selectedCourseId]);
+    const { data: assessments, isLoading: isLoadingAssessments } = useQuery(assessmentsQuery);
 
     const isLoading = isLoadingApps || isLoadingCourses;
 
@@ -84,51 +64,6 @@ export default function StudentMyGradesPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">My Grades</h1>
       </div>
-
-       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Course Performance</CardTitle>
-            <CardDescription>Your assessment scores for the selected course.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!selectedCourseId ? (
-                 <div className="flex h-[300px] flex-col items-center justify-center text-center text-muted-foreground">
-                    <p>Select a course to see your performance chart.</p>
-                </div>
-            ) : (
-                <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis unit="%" />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
-                    <Bar dataKey="score" fill="hsl(var(--primary))" name="Score" radius={[4, 4, 0, 0]} />
-                </BarChart>
-                </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="lg:col-span-3">
-            <CardHeader>
-                <CardTitle>Course Average</CardTitle>
-                <CardDescription>Your average score in the selected course.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex h-full flex-col items-center justify-center">
-                    {!selectedCourseId ? (
-                        <p className="text-muted-foreground text-sm">Select a course to view average</p>
-                    ) : (
-                        <>
-                         <div className="text-5xl font-bold">{averageScore}%</div>
-                         <p className="text-xs text-muted-foreground mt-2">Based on all graded assessments</p>
-                        </>
-                    )}
-                </div>
-            </CardContent>
-        </Card>
-      </div>
-
       <Card>
           <CardHeader>
             <CardTitle>Gradebook Details</CardTitle>
@@ -162,32 +97,31 @@ export default function StudentMyGradesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {!selectedCourseId ? (
+                {isLoadingAssessments ? (
+                     <TableRow>
+                        <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                           <Loader className="mx-auto animate-spin"/>
+                        </TableCell>
+                    </TableRow>
+                ) : !selectedCourseId ? (
                      <TableRow>
                         <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
                            Please select a course to view your grades.
                         </TableCell>
                     </TableRow>
-                ) : placeholderGrades.length === 0 ? (
+                ) : assessments && assessments.length === 0 ? (
                     <TableRow>
                         <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
-                           No grades have been posted for this course yet.
+                           No assessments have been posted for this course yet.
                         </TableCell>
                     </TableRow>
                 ) : (
-                    placeholderGrades.map((grade) => (
-                        <TableRow key={grade.id}>
-                            <TableCell className="font-medium">{grade.assessment}</TableCell>
-                            <TableCell><Badge variant={statusVariant[grade.status]}>{grade.status}</Badge></TableCell>
+                    assessments?.map((assessment) => (
+                        <TableRow key={assessment.id}>
+                            <TableCell className="font-medium">{assessment.title}</TableCell>
+                            <TableCell><Badge variant="outline">Upcoming</Badge></TableCell>
                             <TableCell className="text-right">
-                                {grade.marks !== null ? (
-                                    <div className="flex items-center justify-end gap-2">
-                                        <span>{grade.marks} / {grade.maxMarks}</span>
-                                        <Progress value={(grade.marks / grade.maxMarks) * 100} className="w-24" />
-                                    </div>
-                                ) : (
-                                    <span className="text-muted-foreground">-</span>
-                                )}
+                                <span className="text-muted-foreground">-- / {assessment.totalMarks}</span>
                             </TableCell>
                         </TableRow>
                     ))

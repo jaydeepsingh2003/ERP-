@@ -627,6 +627,38 @@
           "description": "The detailed description of the Program Specific Outcome."
         }
       }
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Represents a quiz, exam, or assignment for a course.",
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "description": "A reference to the document in the 'courses' collection."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the assessment (e.g., 'Mid-Term Exam')."
+        },
+        "totalMarks": {
+          "type": "number",
+          "description": "The total marks possible for the assessment."
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "questionText": {"type": "string"},
+              "options": {"type": "array", "items": {"type": "string"}},
+              "correctAnswer": {"type": "string"}
+            }
+          },
+          "description": "An array of questions generated for the assessment."
+        }
+      },
+      "required": ["courseId", "title"]
     }
   },
   "auth": {
@@ -937,6 +969,22 @@
             {
               "name": "psoId",
               "description": "The unique identifier for the Program Specific Outcome."
+            }
+          ]
+        }
+      },
+       {
+        "path": "/assessments/{assessmentId}",
+        "definition": {
+          "entityName": "Assessment",
+          "schema": {
+            "$ref": "#/entities/Assessment"
+          },
+          "description": "Stores course assessments like quizzes and exams.",
+          "params": [
+            {
+              "name": "assessmentId",
+              "description": "The unique identifier for the assessment."
             }
           ]
         }

@@ -194,7 +194,7 @@ service cloud.firestore {
      */
     match /applications/{applicationId} {
       allow get: if isAdmin() || isOwner(resource.data.studentRef) || isOwner(resource.data.assignedOfficer);
-      allow list: if isAdmin();
+      allow list: if isAdmin() || request.query.where.studentRef == request.auth.uid;
       allow create: if isOwner(request.resource.data.studentRef);
       allow update: if isAdmin() || isOwner(request.resource.data.assignedOfficer);
       allow delete: if isAdmin();
@@ -349,7 +349,17 @@ service cloud.firestore {
         allow create, update, delete: if isAdmin();
       }
     }
+
+    /**
+     * @description   Manages course assessments (quizzes, exams).
+     * @path          /assessments/{assessmentId}
+     * @allow         Faculty can create assessments. Enrolled students can read them.
+     */
+    match /assessments/{assessmentId} {
+      allow read: if isSignedIn(); // Students and faculty can read assessments
+      allow list: if isSignedIn();
+      allow create: if hasRole('faculty');
+      allow update, delete: if hasRole('faculty'); // Or check for specific ownership
+    }
   }
 }
-
-    
