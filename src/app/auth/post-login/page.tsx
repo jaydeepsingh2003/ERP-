@@ -36,6 +36,7 @@ export default function PostLoginPage() {
        router.push('/dashboard');
     } else {
        // Default fallback for any other roles or if role is not set
+       // This could also be a page to prompt profile completion
        router.push('/dashboard');
     }
     
