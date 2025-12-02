@@ -70,11 +70,12 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
   const onSubmit: SubmitHandler<RequestFormValues> = async (data) => {
     if (!firestore || !user) return;
     
-    // Filter out empty slots before submitting
+    // Filter out empty or "NONE" slots before submitting
     const filteredTimetable: Record<string, string> = {};
     for (const key in data.proposedTimetable) {
-        if (data.proposedTimetable[key]) {
-            filteredTimetable[key] = data.proposedTimetable[key]!;
+        const value = data.proposedTimetable[key];
+        if (value && value !== 'NONE') {
+            filteredTimetable[key] = value;
         }
     }
     
@@ -151,7 +152,7 @@ function RequestForm({ courses, isLoadingCourses }: { courses: any[], isLoadingC
                                                             </SelectTrigger>
                                                         </FormControl>
                                                         <SelectContent>
-                                                          <SelectItem value="">- None -</SelectItem>
+                                                          <SelectItem value="NONE">- None -</SelectItem>
                                                             {courses.map(course => (
                                                                 <SelectItem key={course.id} value={course.id}>{course.code}</SelectItem>
                                                             ))}
