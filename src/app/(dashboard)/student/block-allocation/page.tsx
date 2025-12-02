@@ -12,8 +12,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useFirebase, useQuery, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { useFirebase, useQuery, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -24,6 +24,7 @@ type ScheduleItem = {
     wed: React.ReactNode;
     thu: React.ReactNode;
     fri: React.ReactNode;
+    sat: React.ReactNode;
 };
 
 type ExamItem = {
@@ -33,16 +34,18 @@ type ExamItem = {
     room: string;
 };
 
+const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+
 export default function StudentSchedulePage() {
     const { firestore, user } = useFirebase();
 
     // Fetch student profile to get program
-    const studentProfileQuery = useMemoFirebase(() => {
+    const studentProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return query(collection(firestore, 'students'), where('userId', '==', user.uid));
+        return doc(firestore, 'students', user.uid);
     }, [firestore, user]);
-    const { data: studentProfiles, isLoading: isLoadingProfile } = useQuery(studentProfileQuery);
-    const studentProgram = studentProfiles?.[0]?.program;
+    const { data: studentProfile, isLoading: isLoadingProfile } = useDoc(studentProfileRef);
+    const studentProgram = studentProfile?.program;
 
     // Fetch all published blocks
     const blocksQuery = useMemoFirebase(() => {
@@ -51,6 +54,13 @@ export default function StudentSchedulePage() {
     }, [firestore]);
     const { data: blocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
     
+    // Fetch all timetables
+    const timetablesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'timetables');
+    }, [firestore]);
+    const { data: timetables, isLoading: isLoadingTimetables } = useQuery(timetablesQuery);
+
     // Fetch all courses that match the student's program
     const coursesQuery = useMemoFirebase(() => {
         if (!firestore || !studentProgram) return null;
@@ -58,57 +68,48 @@ export default function StudentSchedulePage() {
     }, [firestore, studentProgram]);
     const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-    const isLoading = isLoadingProfile || isLoadingBlocks || isLoadingCourses;
+    const isLoading = isLoadingProfile || isLoadingBlocks || isLoadingCourses || isLoadingTimetables;
     
     const { classSchedule, examSchedule } = React.useMemo(() => {
-        if (!blocks || !courses ) {
+        if (!blocks || !courses || !timetables) {
             return { classSchedule: [], examSchedule: [] };
         }
 
         const courseMap = new Map(courses.map(c => [c.id, { code: c.code, name: c.name }]));
         const enrolledCourseIds = new Set(courses.map(c => c.id));
         
-        const regularBlocks = blocks.filter(b => b.type === 'regular');
-        const examBlocks = blocks.filter(b => b.type === 'exam');
-        
-        // --- Process Class Schedule ---
+        // --- Process Class Schedule from Timetables ---
         const scheduleMap: { [key: string]: { [day: string]: { courseCode: string, room: string }[] } } = {};
         const allSlots = new Set<string>();
 
-        regularBlocks.forEach(block => {
-            if (block.slots) {
-                block.slots.forEach((slot: string) => allSlots.add(slot));
+        const studentTimetables = timetables.filter(t => enrolledCourseIds.has(t.courseId));
+
+        studentTimetables.forEach(entry => {
+            const courseInfo = courseMap.get(entry.courseId);
+            if (!courseInfo) return;
+
+            allSlots.add(entry.timeSlot);
+            if (!scheduleMap[entry.timeSlot]) scheduleMap[entry.timeSlot] = {};
+
+            const dayKey = entry.day.toLowerCase();
+            if (!scheduleMap[entry.timeSlot][dayKey]) {
+                scheduleMap[entry.timeSlot][dayKey] = [];
             }
-        
-            if (block.roomAssignments) {
-                for (const courseId in block.roomAssignments) {
-                    if (enrolledCourseIds.has(courseId)) {
-                        const courseInfo = courseMap.get(courseId);
-                        const roomInfo = block.roomAssignments[courseId];
-                        
-                        block.slots.forEach((slot: string, index: number) => {
-                             if (!scheduleMap[slot]) scheduleMap[slot] = {};
-                             const day = ['mon', 'tue', 'wed', 'thu', 'fri'][index % 5];
-                             if (!scheduleMap[slot][day]) scheduleMap[slot][day] = [];
-                             if (courseInfo) {
-                                scheduleMap[slot][day].push({ courseCode: courseInfo.code, room: roomInfo });
-                             }
-                        });
-                    }
-                }
-            }
+            scheduleMap[entry.timeSlot][dayKey].push({ courseCode: courseInfo.code, room: entry.roomId });
         });
-        
+
         const finalClassSchedule: ScheduleItem[] = Array.from(allSlots).sort().map(slot => ({
             time: slot,
-            mon: scheduleMap[slot]?.['mon']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
-            tue: scheduleMap[slot]?.['tue']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
-            wed: scheduleMap[slot]?.['wed']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
-            thu: scheduleMap[slot]?.['thu']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
-            fri: scheduleMap[slot]?.['fri']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            mon: scheduleMap[slot]?.['monday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            tue: scheduleMap[slot]?.['tuesday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            wed: scheduleMap[slot]?.['wednesday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            thu: scheduleMap[slot]?.['thursday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            fri: scheduleMap[slot]?.['friday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            sat: scheduleMap[slot]?.['saturday']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
         }));
-
+        
         // --- Process Exam Schedule ---
+        const examBlocks = blocks.filter(b => b.type === 'exam');
         const finalExamSchedule: ExamItem[] = [];
         examBlocks.forEach(block => {
              if (block.roomAssignments) {
@@ -128,7 +129,7 @@ export default function StudentSchedulePage() {
 
         return { classSchedule: finalClassSchedule, examSchedule: finalExamSchedule };
 
-    }, [blocks, courses, studentProgram]);
+    }, [blocks, courses, studentProgram, timetables]);
 
   return (
     <>
@@ -155,11 +156,7 @@ export default function StudentSchedulePage() {
                             <TableHeader>
                             <TableRow>
                                 <TableHead className="w-[120px]">Time</TableHead>
-                                <TableHead>Monday</TableHead>
-                                <TableHead>Tuesday</TableHead>
-                                <TableHead>Wednesday</TableHead>
-                                <TableHead>Thursday</TableHead>
-                                <TableHead>Friday</TableHead>
+                                {daysOfWeek.map(day => <TableHead key={day} className="capitalize">{day}</TableHead>)}
                             </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -171,6 +168,7 @@ export default function StudentSchedulePage() {
                                 <TableCell>{row.wed}</TableCell>
                                 <TableCell>{row.thu}</TableCell>
                                 <TableCell>{row.fri}</TableCell>
+                                <TableCell>{row.sat}</TableCell>
                                 </TableRow>
                             ))}
                             </TableBody>

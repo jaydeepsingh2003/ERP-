@@ -90,10 +90,10 @@ export default function StudentDashboard() {
   
 
   const summaryCards = [
-      { title: "Current GPA", value: "N/A", change: "No data", icon: Target },
+      { title: "Current GPA", value: "N/A", change: "No data available", icon: Target },
       { title: "Courses Enrolled", value: isLoadingAttendance ? "..." : coursesAttended, change: "This semester", icon: BookOpen },
       { title: "Overall Attendance", value: isLoadingAttendance ? "..." : `${overallPercentage}%`, change: "All time", icon: CheckSquare },
-      { title: "Pending Assignments", value: "0", change: "All clear!", icon: FileText },
+      { title: "Pending Assignments", value: "N/A", change: "No data available", icon: FileText },
   ];
 
   return (
@@ -123,8 +123,8 @@ export default function StudentDashboard() {
           </div>
       </div>
       
-      <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div className="grid gap-4 md:gap-8">
+        <Card>
           <CardHeader className="flex flex-row items-center">
             <div className="grid gap-2">
               <CardTitle>Recent Applications</CardTitle>
@@ -177,19 +177,6 @@ export default function StudentDashboard() {
                 )}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>
-              An overview of recent user actions in the system.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-8">
-            <div className="flex items-center justify-center text-sm text-muted-foreground py-10">
-              No recent activity.
-            </div>
           </CardContent>
         </Card>
       </div>
