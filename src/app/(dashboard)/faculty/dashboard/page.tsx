@@ -33,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useFirebase, useQuery, useMemoFirebase, useUser } from "@/firebase";
+import { useFirebase, useQuery, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query, where, doc, getDocs } from 'firebase/firestore';
 
 
