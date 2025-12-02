@@ -83,7 +83,21 @@ export default function FacultyDashboard() {
     }, [firestore, user]));
     
     // Calculate total students across all programs the faculty teaches in
-    const totalStudents = React.useMemo(() => students?.length || 0, [students]);
+    const totalStudents = React.useMemo(() => {
+        if (!attendanceData) return 0;
+    
+        const studentSet = new Set<string>();
+    
+        attendanceData.forEach(session => {
+            if (session.present) {
+                Object.keys(session.present).forEach(studentId => {
+                    studentSet.add(studentId);
+                });
+            }
+        });
+    
+        return studentSet.size;
+    }, [attendanceData]);
 
     const { avgAttendance } = React.useMemo(() => {
         if (!attendanceData || attendanceData.length === 0) return { avgAttendance: 0 };
