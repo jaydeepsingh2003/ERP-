@@ -16,6 +16,7 @@ import { collection, query, where, getDocs, doc } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function StudentEnrollmentsPage() {
     const { firestore, user } = useFirebase();
@@ -153,7 +154,9 @@ export default function StudentEnrollmentsPage() {
                             <TableCell className="font-medium">{student.displayName}</TableCell>
                             <TableCell>{student.email}</TableCell>
                             <TableCell className="text-right">
-                                <Button variant="outline" size="sm">View Profile</Button>
+                                <Button variant="outline" size="sm" asChild>
+                                  <Link href={`/faculty/student/${student.uid}`}>View Profile</Link>
+                                </Button>
                             </TableCell>
                         </TableRow>
                     ))
