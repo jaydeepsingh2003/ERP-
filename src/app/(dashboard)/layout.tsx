@@ -27,6 +27,7 @@ import {
   GitPullRequest,
   CalendarClock,
   Calendar as CalendarIcon,
+  BookCopy,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ const facultyNavItems = [
     { href: "/faculty/courses", icon: BookOpen, label: "My Courses" },
     { href: "/faculty/attendance", icon: CheckSquare, label: "Manage Attendance" },
     { href: "/faculty/assessments", icon: ClipboardCheck, label: "Assessments" },
+    { href: "/faculty/gradebook", icon: BookCopy, label: "Gradebook" },
     { href: "/faculty/obe", icon: Target, label: "My OBE" },
     { href: "/faculty/block-allocation", icon: CalendarCog, label: "My Schedule" },
     { href: "/faculty/timetable-requests", icon: CalendarClock, label: "Timetable Requests" },
