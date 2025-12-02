@@ -30,6 +30,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { nanoid } from 'nanoid';
+import { sendWelcomeEmail } from '@/lib/email-service';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -139,29 +140,19 @@ function ApplicationRow({ application }: { application: any }) {
                 updatedAt: serverTimestamp(),
             });
 
-            // 4. Simulate sending an email with login details
-            console.log(`
-                ---- EMAIL SIMULATION ----
-                To: ${applicantEmail}
-                Subject: Your Application to CampusConnect has been Approved!
+            // 4. Send welcome email with login details
+            await sendWelcomeEmail({
+                to: applicantEmail,
+                name: applicantName,
+                program: selectedApp.formData.program,
+                username: applicantEmail,
+                password: tempPassword,
+            });
 
-                Dear ${applicantName},
-
-                Congratulations! We are pleased to inform you that your application for the ${selectedApp.formData.program} program has been approved.
-
-                You can now log in to the student portal using the following credentials:
-                Username: ${applicantEmail}
-                Temporary Password: ${tempPassword}
-
-                Please log in and change your password immediately.
-
-                Welcome to CampusConnect!
-                --------------------------
-            `);
 
             toast({
                 title: 'Application Approved & User Created',
-                description: `${applicantName} is now an admitted student. A simulated email was logged to the console.`,
+                description: `${applicantName} is now an admitted student. A welcome email has been sent.`,
             });
             setSelectedApp(null);
         } catch (e) {
