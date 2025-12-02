@@ -99,10 +99,16 @@ export default function FacultyGradebookPage() {
         return collection(firestore, 'courses');
     }, [firestore]);
     const { data: allCourses, isLoading: isLoadingAllCourses } = useQuery(allCoursesQuery);
+    
+    // 2. Fetch all programs for the main filter
+    const programsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'programs');
+    }, [firestore]);
+    const { data: programsData, isLoading: isLoadingPrograms } = useQuery(programsQuery);
 
-    const { programs, semestersByProgram, coursesByProgramAndSem } = React.useMemo(() => {
-        if (!allCourses) return { programs: [], semestersByProgram: {}, coursesByProgramAndSem: {} };
-        const programs = [...new Set(allCourses.map(c => c.program))];
+    const { semestersByProgram, coursesByProgramAndSem } = React.useMemo(() => {
+        if (!allCourses) return { semestersByProgram: {}, coursesByProgramAndSem: {} };
         const semestersByProgram: { [key: string]: number[] } = {};
         const coursesByProgramAndSem: { [key: string]: { [key: number]: any[] } } = {};
 
@@ -120,7 +126,7 @@ export default function FacultyGradebookPage() {
             semestersByProgram[prog].sort((a,b) => a-b);
         }
 
-        return { programs, semestersByProgram, coursesByProgramAndSem };
+        return { semestersByProgram, coursesByProgramAndSem };
     }, [allCourses]);
 
 
@@ -197,12 +203,12 @@ export default function FacultyGradebookPage() {
             <CardTitle>Manage Student Grades</CardTitle>
             <CardDescription>Select a program, semester, and course to view the gradebook and upload marks.</CardDescription>
             <div className="flex flex-col md:flex-row gap-4 pt-4">
-               <Select onValueChange={handleProgramChange} value={selectedProgram || ''} disabled={isLoadingAllCourses}>
+               <Select onValueChange={handleProgramChange} value={selectedProgram || ''} disabled={isLoadingPrograms}>
                     <SelectTrigger className="w-full md:w-[240px]">
-                        <SelectValue placeholder={isLoadingAllCourses ? "Loading..." : "Select Program (Branch)"} />
+                        <SelectValue placeholder={isLoadingPrograms ? "Loading..." : "Select Program (Branch)"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {programs.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                        {programsData?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
                  <Select onValueChange={handleSemesterChange} value={selectedSemester || ''} disabled={!selectedProgram}>
