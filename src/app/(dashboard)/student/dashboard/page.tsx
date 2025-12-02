@@ -83,6 +83,18 @@ export default function StudentDashboard() {
     if (!courses) return new Map();
     return new Map(courses.map(c => [c.id, { name: c.name, code: c.code }]));
   }, [courses]);
+  
+  const studentEnrolledCourseIds = React.useMemo(() => {
+      if (!grades) return [];
+      return [...new Set(grades.map(g => g.courseId))];
+  }, [grades]);
+  
+  // Fetch all assessments for the courses the student has grades in
+  const assessmentsQuery = useMemoFirebase(() => {
+    if (!firestore || studentEnrolledCourseIds.length === 0) return null;
+    return query(collection(firestore, 'assessments'), where('courseId', 'in', studentEnrolledCourseIds));
+  }, [firestore, studentEnrolledCourseIds]);
+  const { data: assessments, isLoading: isLoadingAssessments } = useQuery(assessmentsQuery);
 
 
   const { overallPercentage, coursesAttended } = React.useMemo(() => {
@@ -132,12 +144,30 @@ export default function StudentDashboard() {
     return (totalPoints / totalCourses).toFixed(2);
   }, [grades]);
   
+  const pendingAssignmentsCount = React.useMemo(() => {
+    if (!assessments || !grades) return 0;
+    
+    let pendingCount = 0;
+    assessments.forEach(assessment => {
+        // Find if there's a grade entry for this student and this assessment's course
+        const gradeForCourse = grades.find(g => g.studentId === user?.uid && g.courseId === assessment.courseId);
+        
+        // This is a simplified logic. We assume an assessment is pending if no grade of any kind exists for that course.
+        // A more robust system would map assessments to specific grade fields (ia1, ia2, etc.)
+        if (!gradeForCourse || (!gradeForCourse.ia1 && !gradeForCourse.ia2 && !gradeForCourse.lab)) {
+            pendingCount++;
+        }
+    });
+    
+    return pendingCount;
+}, [assessments, grades, user]);
+
 
   const summaryCards = [
       { title: "Current GPA", value: isLoadingGrades ? "..." : gpa, change: "Overall GPA", icon: Target },
       { title: "Courses Enrolled", value: isLoadingAttendance ? "..." : coursesAttended, change: "This semester", icon: BookOpen },
       { title: "Overall Attendance", value: isLoadingAttendance ? "..." : `${overallPercentage}%`, change: "All time", icon: CheckSquare },
-      { title: "Pending Assignments", value: "N/A", change: "No data available", icon: FileText },
+      { title: "Pending Assignments", value: isLoadingAssessments ? "..." : pendingAssignmentsCount, change: "Across all courses", icon: FileText },
   ];
 
   return (
