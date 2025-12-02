@@ -29,6 +29,7 @@ import {
   Calendar as CalendarIcon,
   BookCopy,
   Bot,
+  Menu,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
@@ -152,7 +153,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <Logo />
             </Link>
           </div>
-          <div className="flex-1">
+          <div className="flex-1 overflow-y-auto">
             <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
                {navItems.map(item => (
                 <Link
@@ -194,31 +195,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 size="icon"
                 className="shrink-0 md:hidden"
               >
-                <GraduationCap className="h-5 w-5" />
+                <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col">
               <nav className="grid gap-2 text-lg font-medium">
-                <Link
-                  href="#"
-                  className="flex items-center gap-2 text-lg font-semibold mb-4"
-                >
-                  <Logo/>
-                </Link>
-                 {navItems.map(item => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                            "mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground",
-                            pathname === item.href && "bg-muted text-foreground"
-                        )}
-                    >
-                        <item.icon className="h-5 w-5" />
-                        {item.label}
-                        
+                <div className="flex h-14 items-center border-b px-2 lg:h-[60px]">
+                    <Link href="/" className="flex items-center gap-2 font-semibold">
+                        <Logo/>
                     </Link>
+                </div>
+                 {navItems.map(item => (
+                    <SheetClose asChild key={item.href}>
+                        <Link
+                            href={item.href}
+                            className={cn(
+                                "flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground",
+                                pathname === item.href && "bg-muted text-foreground"
+                            )}
+                        >
+                            <item.icon className="h-5 w-5" />
+                            {item.label}
+                        </Link>
+                    </SheetClose>
                 ))}
               </nav>
                <div className="mt-auto">
