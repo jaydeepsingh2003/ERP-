@@ -28,6 +28,7 @@ import {
   CalendarClock,
   Calendar as CalendarIcon,
   BookCopy,
+  Bot,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,7 @@ const adminNavItems = [
     { href: "/block-allocation", icon: CalendarCog, label: "Block Allocation" },
     { href: "/timetable", icon: CalendarIcon, label: "Timetable" },
     { href: "/timetable-requests", icon: GitPullRequest, label: "Timetable Requests" },
+    { href: "/timetable/generation", icon: Bot, label: "Timetable Generation" },
     { href: "/notifications", icon: Bell, label: "Notifications" },
 ];
 
