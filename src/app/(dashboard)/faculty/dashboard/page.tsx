@@ -44,15 +44,14 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
 };
 
 export default function FacultyDashboard() {
-    const { firestore, user } = useUser();
+    const { firestore, user } = useFirebase();
 
     // 1. Fetch faculty profile to get assigned courses
-    const facultyCoursesQuery = useMemoFirebase(() => {
+    const facultyProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return query(collection(firestore, 'faculties'), where('userId', '==', user.uid));
+        return doc(firestore, 'faculties', user.uid);
     }, [firestore, user]);
-    const { data: facultyProfileData, isLoading: isLoadingFaculty } = useQuery(facultyCoursesQuery);
-    const facultyProfile = facultyProfileData?.[0];
+    const { data: facultyProfile, isLoading: isLoadingFaculty } = useDoc(facultyProfileRef);
     const assignedCourseIds = facultyProfile?.courses || [];
 
     // 2. Fetch assigned courses
@@ -175,23 +174,25 @@ export default function FacultyDashboard() {
                 <TableRow>
                   <TableHead>Course Code</TableHead>
                   <TableHead>Course Name</TableHead>
+                  <TableHead>Program</TableHead>
                   <TableHead className="text-right">Enrolled Students</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoadingCourses ? (
                      <TableRow>
-                        <TableCell colSpan={3} className="text-center h-24"><Loader className="mx-auto animate-spin"/></TableCell>
+                        <TableCell colSpan={4} className="text-center h-24"><Loader className="mx-auto animate-spin"/></TableCell>
                     </TableRow>
                 ) : !assignedCourses || assignedCourses.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground">No courses assigned.</TableCell>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground">No courses assigned.</TableCell>
                     </TableRow>
                 ) : (
                     assignedCourses.map(course => (
                         <TableRow key={course.id}>
                             <TableCell>{course.code}</TableCell>
                             <TableCell>{course.name}</TableCell>
+                            <TableCell>{course.program}</TableCell>
                             <TableCell className="text-right">{studentCountPerCourse.get(course.id) || 0}</TableCell>
                         </TableRow>
                     ))
@@ -215,8 +216,8 @@ export default function FacultyDashboard() {
                 timetableRequests.slice(0, 5).map(request => (
                     <div key={request.id} className="flex items-start gap-4 text-sm">
                         <div className="grid gap-1">
-                            <p className="font-medium">Request for {courseMap.get(request.courseRef)?.code}</p>
-                            <p className="text-xs text-muted-foreground">{request.preferredSlots.join(', ')}</p>
+                            <p className="font-medium">Request for {request.reason}</p>
+                            <p className="text-xs text-muted-foreground">{Object.keys(request.proposedTimetable).length} slots proposed</p>
                         </div>
                         <div className="ml-auto">
                              <Badge variant={statusVariant[request.status]}>{request.status}</Badge>
