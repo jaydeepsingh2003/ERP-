@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -105,8 +106,8 @@ export default function FacultyGradebookPage() {
     }, [firestore, selectedProgram]);
     const { data: studentsInProgram, isLoading: isLoadingStudentsInProgram } = useQuery(studentsInProgramQuery);
 
-    const { semesters, coursesBySemester } = React.useMemo(() => {
-        if (!allCourses || !studentsInProgram) return { semesters: [], coursesBySemester: {} };
+    const { semesters, coursesBySemester, currentCourses } = React.useMemo(() => {
+        if (!allCourses || !studentsInProgram) return { semesters: [], coursesBySemester: {}, currentCourses: [] };
 
         const semesterSet = new Set<string>();
         studentsInProgram.forEach(student => {
@@ -121,9 +122,11 @@ export default function FacultyGradebookPage() {
         sortedSemesters.forEach(sem => {
             coursesBySem[sem] = allCourses.filter(course => course.program === selectedProgram && String(course.semester) === sem);
         });
+        
+        const current = (selectedSemester && coursesBySem) ? coursesBySem[selectedSemester] || [] : [];
 
-        return { semesters: sortedSemesters, coursesBySemester };
-    }, [allCourses, studentsInProgram, selectedProgram]);
+        return { semesters: sortedSemesters, coursesBySemester: coursesBySem, currentCourses: current };
+    }, [allCourses, studentsInProgram, selectedProgram, selectedSemester]);
 
 
     React.useEffect(() => {
@@ -166,7 +169,6 @@ export default function FacultyGradebookPage() {
         fetchStudents();
     }, [selectedCourseId, selectedProgram, firestore, toast]);
 
-    const currentCourses = (selectedSemester && coursesBySemester) ? coursesBySemester[selectedSemester] || [] : [];
     const selectedCourse = allCourses?.find(c => c.id === selectedCourseId);
 
     const handleProgramChange = (program: string) => {
