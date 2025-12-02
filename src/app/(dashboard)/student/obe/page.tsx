@@ -11,6 +11,7 @@ import {
 import { useFirebase, useQuery, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import { Loader } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function StudentObePage() {
   const { firestore, user } = useFirebase();
@@ -49,32 +50,46 @@ export default function StudentObePage() {
   }, [firestore, programId]);
   const { data: programSpecificOutcomes, isLoading: isLoadingPSOs } = useQuery(psosQuery);
   
-  // Fetch student's enrolled courses and their outcomes
-  const attendanceQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return collection(firestore, 'attendance');
+  // Fetch student's grades
+  const gradesQuery = useMemoFirebase(() => {
+      if (!firestore || !user) return null;
+      return query(collection(firestore, 'grades'), where('studentId', '==', user.uid));
   }, [firestore, user]);
-  const { data: allAttendance, isLoading: isLoadingAttendance } = useQuery(attendanceQuery);
-  
-  const enrolledCourseIds = React.useMemo(() => {
-    if (!user || !allAttendance) return [];
-    const ids = new Set<string>();
-    allAttendance.forEach(session => {
-        if (session.present && user.uid in session.present) {
-            ids.add(session.courseRef);
-        }
-    });
-    return Array.from(ids);
-  }, [user, allAttendance]);
+  const { data: grades, isLoading: isLoadingGrades } = useQuery(gradesQuery);
 
+  const enrolledCourseIds = React.useMemo(() => {
+    if (!grades) return [];
+    return [...new Set(grades.map(g => g.courseId))];
+  }, [grades]);
+  
   const enrolledCoursesQuery = useMemoFirebase(() => {
     if (!firestore || enrolledCourseIds.length === 0) return null;
     return query(collection(firestore, 'courses'), where('__name__', 'in', enrolledCourseIds));
   }, [firestore, enrolledCourseIds]);
   const { data: courseOutcomes, isLoading: isLoadingCourses } = useQuery(enrolledCoursesQuery);
+  
+  const attainmentData = React.useMemo(() => {
+    if (!grades || !courseOutcomes) return [];
+    
+    return courseOutcomes.map(course => {
+        const gradeInfo = grades.find(g => g.courseId === course.id);
+        let totalMarks = 0;
+        let marksCount = 0;
+        if(gradeInfo?.ia1) { totalMarks += gradeInfo.ia1; marksCount++; }
+        if(gradeInfo?.ia2) { totalMarks += gradeInfo.ia2; marksCount++; }
+        if(gradeInfo?.lab) { totalMarks += gradeInfo.lab; marksCount++; }
+
+        const attainment = marksCount > 0 ? (totalMarks / (marksCount * 100)) * 100 : 0;
+        return {
+            name: course.code,
+            attainment: parseFloat(attainment.toFixed(2)),
+        }
+    });
+
+  }, [grades, courseOutcomes]);
 
 
-  const isLoading = isLoadingVision || isLoadingMission || isLoadingStudentProfile || isLoadingPrograms || isLoadingPOs || isLoadingPSOs || isLoadingAttendance || isLoadingCourses;
+  const isLoading = isLoadingVision || isLoadingMission || isLoadingStudentProfile || isLoadingPrograms || isLoadingPOs || isLoadingPSOs || isLoadingGrades || isLoadingCourses;
 
   if (isLoading) {
     return <div className="flex justify-center items-center h-full"><Loader className="animate-spin" /></div>
@@ -85,6 +100,28 @@ export default function StudentObePage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">Outcome-Based Education</h1>
       </div>
+
+       <Card>
+          <CardHeader>
+            <CardTitle>My Course Outcome Attainment (CO)</CardTitle>
+            <CardDescription>A summary of your outcome attainment based on your grades.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {attainmentData.length > 0 ? (
+                 <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={attainmentData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}/>
+                    <Bar dataKey="attainment" fill="hsl(var(--primary))" name="Attainment %" />
+                  </BarChart>
+                </ResponsiveContainer>
+            ) : (
+                <div className="text-center text-muted-foreground p-8">No grade data available to calculate attainment.</div>
+            )}
+          </CardContent>
+        </Card>
 
       <Card>
         <CardHeader>
