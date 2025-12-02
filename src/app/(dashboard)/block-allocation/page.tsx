@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError, useUser } from '@/firebase';
-import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, where, query } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, getDocs, where, query as firestoreQuery } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useForm, useFieldArray, SubmitHandler, Control } from 'react-hook-form';
@@ -68,6 +68,12 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
   archived: 'outline',
 };
 
+const assignmentSchema = z.object({
+    courseId: z.string().min(1, 'Please select a course'),
+    roomId: z.string().min(1, 'Please select a room'),
+    facultyId: z.string().min(1, 'Please select a faculty'),
+});
+
 const blockSchema = z.object({
   type: z.enum(['regular', 'exam']),
   dateRange: z.object({
@@ -76,10 +82,7 @@ const blockSchema = z.object({
   }),
   slots: z.array(z.object({ value: z.string().min(1, 'Slot cannot be empty') })).min(1, "At least one slot is required."),
   status: z.enum(['draft', 'published', 'archived']),
-  roomAssignments: z.array(z.object({
-    courseId: z.string().min(1, 'Please select a course'),
-    roomId: z.string().min(1, 'Please select a room'),
-  })).optional(),
+  assignments: z.array(assignmentSchema).optional(),
 });
 
 type BlockFormValues = z.infer<typeof blockSchema>;
@@ -94,23 +97,27 @@ interface Room {
     id: string;
     location: string;
 }
+interface Faculty {
+    uid: string;
+    displayName: string;
+}
 
-function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<BlockFormValues>, courses: Course[], rooms: Room[] }) {
+function AssignmentsFields({ control, courses, rooms, faculty }: { control: Control<BlockFormValues>, courses: Course[], rooms: Room[], faculty: Faculty[] }) {
     const { fields, append, remove } = useFieldArray({
         control,
-        name: "roomAssignments",
+        name: "assignments",
     });
 
     return (
         <div>
-            <FormLabel>Room Assignments</FormLabel>
+            <FormLabel>Assignments (Course, Room, Faculty)</FormLabel>
             <div className="space-y-2 mt-2">
                 {fields.map((field, index) => (
                     <div key={field.id} className="flex items-end gap-2 p-3 border rounded-lg bg-muted/50">
-                        <div className="grid grid-cols-2 gap-2 flex-1">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1">
                              <FormField
                                 control={control}
-                                name={`roomAssignments.${index}.courseId`}
+                                name={`assignments.${index}.courseId`}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-xs">Course</FormLabel>
@@ -126,7 +133,7 @@ function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<B
                             />
                              <FormField
                                 control={control}
-                                name={`roomAssignments.${index}.roomId`}
+                                name={`assignments.${index}.roomId`}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-xs">Room</FormLabel>
@@ -134,6 +141,22 @@ function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<B
                                             <FormControl><SelectTrigger><SelectValue placeholder="Select room" /></SelectTrigger></FormControl>
                                             <SelectContent>
                                                 {rooms.map(r => <SelectItem key={r.id} value={r.id}>{r.location}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={control}
+                                name={`assignments.${index}.facultyId`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-xs">Faculty</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl><SelectTrigger><SelectValue placeholder="Select faculty" /></SelectTrigger></FormControl>
+                                            <SelectContent>
+                                                {faculty.map(f => <SelectItem key={f.uid} value={f.uid}>{f.displayName}</SelectItem>)}
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />
@@ -151,7 +174,7 @@ function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<B
                     variant="outline"
                     size="sm"
                     className="mt-2"
-                    onClick={() => append({ courseId: '', roomId: '' })}
+                    onClick={() => append({ courseId: '', roomId: '', facultyId: '' })}
                 >
                     Add Assignment
                 </Button>
@@ -160,7 +183,7 @@ function RoomAssignmentsFields({ control, courses, rooms }: { control: Control<B
     );
 }
 
-function BlockFormFields({ control, courses, rooms }: { control: any, courses: Course[], rooms: Room[] }) {
+function BlockFormFields({ control, courses, rooms, faculty }: { control: any, courses: Course[], rooms: Room[], faculty: Faculty[] }) {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "slots",
@@ -283,12 +306,12 @@ function BlockFormFields({ control, courses, rooms }: { control: any, courses: C
             </Button>
         </div>
       </div>
-       <RoomAssignmentsFields control={control} courses={courses} rooms={rooms} />
+       <AssignmentsFields control={control} courses={courses} rooms={rooms} faculty={faculty} />
     </>
   )
 }
 
-function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }) {
+function AddBlockDialog({ courses, rooms, faculty }: { courses: Course[], rooms: Room[], faculty: Faculty[] }) {
     const { firestore, user } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = React.useState(false);
@@ -303,19 +326,20 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
             },
             slots: [{value: '09:00-10:00'}],
             status: "draft",
-            roomAssignments: [],
+            assignments: [],
         },
     });
 
     const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
         if (!firestore || !user) return;
 
-        const assignments = data.roomAssignments?.reduce((acc, { courseId, roomId }) => {
-            if (courseId && roomId) {
-                acc[courseId] = roomId;
-            }
-            return acc;
-        }, {} as Record<string, string>) || {};
+        const roomAssignments: Record<string, string> = {};
+        const facultyAssignments: Record<string, string> = {};
+
+        data.assignments?.forEach(({ courseId, roomId, facultyId }) => {
+            if (courseId && roomId) roomAssignments[courseId] = roomId;
+            if (courseId && facultyId) facultyAssignments[courseId] = facultyId;
+        });
 
         const blockData = {
             type: data.type,
@@ -325,7 +349,8 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
                 end: data.dateRange.to || data.dateRange.from,
             },
             slots: data.slots.map(s => s.value),
-            roomAssignments: assignments,
+            roomAssignments,
+            facultyAssignments,
             createdBy: user.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -351,14 +376,14 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
             <DialogTrigger asChild>
                 <Button><PlusCircle className="mr-2 h-4 w-4" /> Add New Block</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Add New Scheduling Block</DialogTitle>
                     <DialogDescription>Fill in the details for the new block.</DialogDescription>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <BlockFormFields control={form.control} courses={courses} rooms={rooms} />
+                        <BlockFormFields control={form.control} courses={courses} rooms={rooms} faculty={faculty} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -372,10 +397,16 @@ function AddBlockDialog({ courses, rooms }: { courses: Course[], rooms: Room[] }
     )
 }
 
-function EditBlockDialog({ block, courses, rooms }: { block: any, courses: Course[], rooms: Room[] }) {
+function EditBlockDialog({ block, courses, rooms, faculty }: { block: any, courses: Course[], rooms: Room[], faculty: Faculty[] }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = React.useState(false);
+
+     const initialAssignments = Object.entries(block.roomAssignments || {}).map(([courseId, roomId]) => ({
+        courseId,
+        roomId: roomId as string,
+        facultyId: block.facultyAssignments?.[courseId] || '',
+    }));
 
     const form = useForm<BlockFormValues>({
         resolver: zodResolver(blockSchema),
@@ -386,21 +417,20 @@ function EditBlockDialog({ block, courses, rooms }: { block: any, courses: Cours
                 to: block.dateRange.end ? block.dateRange.end.toDate() : block.dateRange.start.toDate(),
             },
             slots: block.slots.map((s: string) => ({ value: s })),
-            roomAssignments: block.roomAssignments 
-                ? Object.entries(block.roomAssignments).map(([courseId, roomId]) => ({ courseId, roomId: roomId as string }))
-                : [],
+            assignments: initialAssignments,
         },
     });
 
     const onSubmit: SubmitHandler<BlockFormValues> = async (data) => {
         if (!firestore) return;
 
-        const assignments = data.roomAssignments?.reduce((acc, { courseId, roomId }) => {
-            if (courseId && roomId) {
-                acc[courseId] = roomId;
-            }
-            return acc;
-        }, {} as Record<string, string>) || {};
+        const roomAssignments: Record<string, string> = {};
+        const facultyAssignments: Record<string, string> = {};
+
+        data.assignments?.forEach(({ courseId, roomId, facultyId }) => {
+            if (courseId && roomId) roomAssignments[courseId] = roomId;
+            if (courseId && facultyId) facultyAssignments[courseId] = facultyId;
+        });
 
         const blockRef = doc(firestore, 'blocks', block.id);
         const updatedData = {
@@ -410,8 +440,9 @@ function EditBlockDialog({ block, courses, rooms }: { block: any, courses: Cours
                 start: data.dateRange.from,
                 end: data.dateRange.to || data.dateRange.from,
             },
-            slots: data.slots.map(s => s.value), // Convert back to array of strings
-            roomAssignments: assignments,
+            slots: data.slots.map(s => s.value),
+            roomAssignments,
+            facultyAssignments,
             updatedAt: serverTimestamp(),
         };
 
@@ -438,13 +469,13 @@ function EditBlockDialog({ block, courses, rooms }: { block: any, courses: Cours
                     </button>
                 </DialogTrigger>
             </DropdownMenuItem>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Edit Block</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <BlockFormFields control={form.control} courses={courses} rooms={rooms}/>
+                        <BlockFormFields control={form.control} courses={courses} rooms={rooms} faculty={faculty} />
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -528,7 +559,7 @@ function PublishBlockDialog({ block, courses }: { block: any, courses: Course[] 
             // Find all students in the programs of the assigned courses
             const programNames = [...new Set(assignedCourses.map(c => c.program))];
             if (programNames.length > 0) {
-                 const studentsQuery = query(collection(firestore, 'students'), where('program', 'in', programNames));
+                 const studentsQuery = firestoreQuery(collection(firestore, 'students'), where('program', 'in', programNames));
                  const studentsSnapshot = await getDocs(studentsQuery);
                  const studentUserIds = studentsSnapshot.docs.map(d => d.data().userId);
                 
@@ -607,7 +638,7 @@ function PublishBlockDialog({ block, courses }: { block: any, courses: Course[] 
     );
 }
 
-function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], rooms: Room[] }) {
+function BlockRow({ block, courses, rooms, faculty }: { block: any, courses: Course[], rooms: Room[], faculty: Faculty[] }) {
     return (
         <TableRow>
             <TableCell>
@@ -632,7 +663,7 @@ function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], ro
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <EditBlockDialog block={block} courses={courses} rooms={rooms} />
+                        <EditBlockDialog block={block} courses={courses} rooms={rooms} faculty={faculty} />
                         {block.status === 'draft' && <PublishBlockDialog block={block} courses={courses} />}
                         <DropdownMenuSeparator />
                         <DeleteBlockDialog block={block} />
@@ -643,7 +674,7 @@ function BlockRow({ block, courses, rooms }: { block: any, courses: Course[], ro
     );
 }
 
-function BlocksTable({ blocks, isLoading, courses, rooms }: { blocks: any[] | null, isLoading: boolean, courses: Course[], rooms: Room[] }) {
+function BlocksTable({ blocks, isLoading, courses, rooms, faculty }: { blocks: any[] | null, isLoading: boolean, courses: Course[], rooms: Room[], faculty: Faculty[] }) {
     return (
         <Table>
             <TableHeader>
@@ -651,7 +682,7 @@ function BlocksTable({ blocks, isLoading, courses, rooms }: { blocks: any[] | nu
                 <TableHead>Date Range</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Slots Defined</TableHead>
-                <TableHead>Rooms Assigned</TableHead>
+                <TableHead>Courses Assigned</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -670,7 +701,7 @@ function BlocksTable({ blocks, isLoading, courses, rooms }: { blocks: any[] | nu
                 </TableRow>
               ) : (
                 blocks.map((block) => (
-                  <BlockRow key={block.id} block={block} courses={courses} rooms={rooms} />
+                  <BlockRow key={block.id} block={block} courses={courses} rooms={rooms} faculty={faculty} />
                 ))
               )}
             </TableBody>
@@ -697,6 +728,9 @@ export default function BlockAllocationPage() {
 
     const roomsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rooms') : null, [firestore]);
     const { data: rooms, isLoading: isLoadingRooms } = useQuery<Room>(roomsQuery);
+
+    const facultyQuery = useMemoFirebase(() => firestore ? firestoreQuery(collection(firestore, 'users'), where('role', '==', 'faculty')) : null, [firestore]);
+    const { data: faculty, isLoading: isLoadingFaculty } = useQuery<Faculty>(facultyQuery);
     
     const { regularBlocks, examBlocks } = React.useMemo(() => {
         const regular = blocks?.filter(b => b.type === 'regular') || [];
@@ -748,9 +782,10 @@ export default function BlockAllocationPage() {
         }
     };
 
-    const allDataIsLoading = isLoadingBlocks || isLoadingCourses || isLoadingRooms;
+    const allDataIsLoading = isLoadingBlocks || isLoadingCourses || isLoadingRooms || isLoadingFaculty;
     const coursesData = courses || [];
     const roomsData = rooms || [];
+    const facultyData = faculty || [];
 
   return (
     <>
@@ -758,7 +793,7 @@ export default function BlockAllocationPage() {
         <h1 className="text-lg font-semibold md:text-2xl">Block Allocation</h1>
         <div className="flex gap-2">
             <Button variant="outline" onClick={() => setIsDialogOpen(true)} disabled={allDataIsLoading}><Sparkles className="mr-2 h-4 w-4" /> AI Tools</Button>
-            <AddBlockDialog courses={coursesData} rooms={roomsData} />
+            <AddBlockDialog courses={coursesData} rooms={roomsData} faculty={facultyData} />
         </div>
       </div>
         <Card>
@@ -773,10 +808,10 @@ export default function BlockAllocationPage() {
                         <TabsTrigger value="exam">Exams</TabsTrigger>
                     </TabsList>
                     <TabsContent value="regular" className="pt-4">
-                        <BlocksTable blocks={regularBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} />
+                        <BlocksTable blocks={regularBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} faculty={facultyData} />
                     </TabsContent>
                     <TabsContent value="exam" className="pt-4">
-                        <BlocksTable blocks={examBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} />
+                        <BlocksTable blocks={examBlocks} isLoading={isLoadingBlocks} courses={coursesData} rooms={roomsData} faculty={facultyData} />
                     </TabsContent>
                 </Tabs>
             </CardContent>

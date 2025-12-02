@@ -27,35 +27,27 @@ const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 
 export default function FacultyBlockAllocationPage() {
     const { firestore, user } = useFirebase();
 
-    // 1. Fetch faculty's timetable
-    const timetableQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(collection(firestore, 'timetables'), where('facultyId', '==', user.uid));
-    }, [firestore, user]);
-    const { data: facultyTimetable, isLoading: isLoadingTimetable } = useQuery(timetableQuery);
-    
-    // 2. Fetch all published blocks
+    // 1. Fetch all published blocks
     const blocksQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'blocks'), where('status', '==', 'published'));
     }, [firestore]);
     const { data: blocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
     
-    // 3. Fetch courses to get names/codes
+    // 2. Fetch courses to get names/codes
     const coursesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return collection(firestore, 'courses');
     }, [firestore]);
     const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-    const isLoading = isLoadingTimetable || isLoadingBlocks || isLoadingCourses;
+    const isLoading = isLoadingBlocks || isLoadingCourses;
 
     const { regularBlocks, examBlocks } = React.useMemo(() => {
-        if (isLoading || !facultyTimetable || !blocks || !courses) {
+        if (isLoading || !user || !blocks || !courses) {
             return { regularBlocks: [], examBlocks: [] };
         }
         
-        const facultyCourseIds = new Set(facultyTimetable.map(item => item.courseId));
         const courseMap = new Map(courses.map(c => [c.id, c]));
 
         const assignedRegularBlocks: any[] = [];
@@ -63,9 +55,9 @@ export default function FacultyBlockAllocationPage() {
 
         blocks.forEach(block => {
             const assignedCoursesInBlock = [];
-            if (block.roomAssignments) {
-                for (const courseId in block.roomAssignments) {
-                    if (facultyCourseIds.has(courseId)) {
+            if (block.facultyAssignments) {
+                for (const courseId in block.facultyAssignments) {
+                    if (block.facultyAssignments[courseId] === user.uid) {
                         const courseInfo = courseMap.get(courseId);
                         if (courseInfo) {
                            assignedCoursesInBlock.push(courseInfo);
@@ -85,17 +77,17 @@ export default function FacultyBlockAllocationPage() {
         });
 
         return { regularBlocks: assignedRegularBlocks, examBlocks: assignedExamBlocks };
-    }, [isLoading, facultyTimetable, blocks, courses]);
+    }, [isLoading, blocks, courses, user]);
 
 
   return (
     <>
       <div className="flex items-center">
-        <h1 className="text-lg font-semibold md:text-2xl">My Block Allocation</h1>
+        <h1 className="text-lg font-semibold md:text-2xl">My Schedule</h1>
       </div>
        <Card>
         <CardHeader>
-            <CardTitle>My Allocated Blocks</CardTitle>
+            <CardTitle>My Assigned Schedule</CardTitle>
             <CardDescription>
                 These are the published scheduling blocks where you are assigned to teach one or more courses.
             </CardDescription>
@@ -123,7 +115,7 @@ export default function FacultyBlockAllocationPage() {
 
 function BlockTable({ blocks }: { blocks: any[] }) {
     if (blocks.length === 0) {
-        return <div className="text-center p-8 text-muted-foreground">No blocks of this type have been assigned to you.</div>;
+        return <div className="text-center p-8 text-muted-foreground">No schedules of this type have been assigned to you.</div>;
     }
     return (
         <Table>

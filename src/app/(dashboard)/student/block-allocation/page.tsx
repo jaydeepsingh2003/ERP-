@@ -19,11 +19,11 @@ import { format } from 'date-fns';
 
 type ScheduleItem = {
     time: string;
-    mon: string;
-    tue: string;
-    wed: string;
-    thu: string;
-    fri: string;
+    mon: React.ReactNode;
+    tue: React.ReactNode;
+    wed: React.ReactNode;
+    thu: React.ReactNode;
+    fri: React.ReactNode;
 };
 
 type ExamItem = {
@@ -36,73 +36,63 @@ type ExamItem = {
 export default function StudentSchedulePage() {
     const { firestore, user } = useFirebase();
 
-    // 1. Fetch all published blocks
+    // Fetch student profile to get program
+    const studentProfileQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'students'), where('userId', '==', user.uid));
+    }, [firestore, user]);
+    const { data: studentProfiles, isLoading: isLoadingProfile } = useQuery(studentProfileQuery);
+    const studentProgram = studentProfiles?.[0]?.program;
+
+    // Fetch all published blocks
     const blocksQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'blocks'), where('status', '==', 'published'));
     }, [firestore]);
     const { data: blocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
     
-    // 2. Fetch all courses (to map courseId to course code/name)
+    // Fetch all courses that match the student's program
     const coursesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'courses');
-    }, [firestore]);
+        if (!firestore || !studentProgram) return null;
+        return query(collection(firestore, 'courses'), where('program', '==', studentProgram));
+    }, [firestore, studentProgram]);
     const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
 
-    // 3. Fetch student's attendance to determine enrolled courses
-    const attendanceQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return collection(firestore, 'attendance');
-    }, [firestore, user]);
-    const { data: allAttendance, isLoading: isLoadingAttendance } = useQuery(attendanceQuery);
-
-    const isLoading = isLoadingBlocks || isLoadingCourses || isLoadingAttendance;
+    const isLoading = isLoadingProfile || isLoadingBlocks || isLoadingCourses;
     
     const { classSchedule, examSchedule } = React.useMemo(() => {
-        if (!blocks || !courses || !user || !allAttendance) {
+        if (!blocks || !courses ) {
             return { classSchedule: [], examSchedule: [] };
         }
 
         const courseMap = new Map(courses.map(c => [c.id, { code: c.code, name: c.name }]));
-        const roomMap = new Map(); // Assuming rooms are identified by name/location string for now
-
-        const enrolledCourseIds = new Set<string>();
-        allAttendance.forEach(session => {
-            if (session.present && user.uid in session.present) {
-                enrolledCourseIds.add(session.courseRef);
-            }
-        });
-
+        const enrolledCourseIds = new Set(courses.map(c => c.id));
+        
         const regularBlocks = blocks.filter(b => b.type === 'regular');
         const examBlocks = blocks.filter(b => b.type === 'exam');
         
         // --- Process Class Schedule ---
-        const scheduleMap: { [key: string]: Partial<ScheduleItem> } = {};
+        const scheduleMap: { [key: string]: { [day: string]: { courseCode: string, room: string }[] } } = {};
         const allSlots = new Set<string>();
 
         regularBlocks.forEach(block => {
             if (block.slots) {
                 block.slots.forEach((slot: string) => allSlots.add(slot));
             }
-
+        
             if (block.roomAssignments) {
                 for (const courseId in block.roomAssignments) {
                     if (enrolledCourseIds.has(courseId)) {
                         const courseInfo = courseMap.get(courseId);
                         const roomInfo = block.roomAssignments[courseId];
                         
-                        // This logic is a placeholder. A real implementation would need
-                        // to know which day of the week each slot corresponds to.
-                        // We will assume slots are unique and map them to days M-F for demo.
                         block.slots.forEach((slot: string, index: number) => {
-                             if (!scheduleMap[slot]) {
-                                scheduleMap[slot] = { time: slot };
-                            }
-                            const day = ['mon', 'tue', 'wed', 'thu', 'fri'][index % 5] as keyof ScheduleItem;
-                            if (courseInfo) {
-                                scheduleMap[slot][day] = `${courseInfo.code} (${roomInfo})`;
-                            }
+                             if (!scheduleMap[slot]) scheduleMap[slot] = {};
+                             const day = ['mon', 'tue', 'wed', 'thu', 'fri'][index % 5];
+                             if (!scheduleMap[slot][day]) scheduleMap[slot][day] = [];
+                             if (courseInfo) {
+                                scheduleMap[slot][day].push({ courseCode: courseInfo.code, room: roomInfo });
+                             }
                         });
                     }
                 }
@@ -111,11 +101,11 @@ export default function StudentSchedulePage() {
         
         const finalClassSchedule: ScheduleItem[] = Array.from(allSlots).sort().map(slot => ({
             time: slot,
-            mon: scheduleMap[slot]?.mon || '',
-            tue: scheduleMap[slot]?.tue || '',
-            wed: scheduleMap[slot]?.wed || '',
-            thu: scheduleMap[slot]?.thu || '',
-            fri: scheduleMap[slot]?.fri || '',
+            mon: scheduleMap[slot]?.['mon']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            tue: scheduleMap[slot]?.['tue']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            wed: scheduleMap[slot]?.['wed']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            thu: scheduleMap[slot]?.['thu']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
+            fri: scheduleMap[slot]?.['fri']?.map(c => <div key={c.courseCode}>{c.courseCode} ({c.room})</div>) || '',
         }));
 
         // --- Process Exam Schedule ---
@@ -136,10 +126,9 @@ export default function StudentSchedulePage() {
             }
         });
 
-
         return { classSchedule: finalClassSchedule, examSchedule: finalExamSchedule };
 
-    }, [blocks, courses, allAttendance, user]);
+    }, [blocks, courses, studentProgram]);
 
   return (
     <>
@@ -160,7 +149,7 @@ export default function StudentSchedulePage() {
                 </CardHeader>
                 <CardContent>
                     {isLoading ? <div className="flex justify-center p-8"><Loader className="animate-spin"/></div> :
-                    classSchedule.length === 0 ? <div className="text-center p-8 text-muted-foreground">No class schedule published.</div> :
+                    classSchedule.length === 0 ? <div className="text-center p-8 text-muted-foreground">No class schedule published for your program.</div> :
                     (
                         <Table>
                             <TableHeader>
@@ -210,8 +199,8 @@ export default function StudentSchedulePage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                            {examSchedule.map((exam) => (
-                                <TableRow key={exam.course}>
+                            {examSchedule.map((exam, index) => (
+                                <TableRow key={index}>
                                 <TableCell className="font-medium">{exam.date}</TableCell>
                                 <TableCell>{exam.time}</TableCell>
                                 <TableCell>{exam.course}</TableCell>
