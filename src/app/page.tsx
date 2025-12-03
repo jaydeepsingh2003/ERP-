@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -110,7 +111,7 @@ export default function LandingPage() {
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
                 <Badge variant="outline" className="mb-4">AI-Powered University ERP</Badge>
                 <h1 className="text-4xl md:text-6xl font-bold text-foreground tracking-tighter">
-                    The Future of Campus Management
+                    Orchestrate Your Campus, Intelligently
                 </h1>
                 <p className="mt-4 max-w-2xl mx-auto text-lg md:text-xl text-muted-foreground">
                     CampusConnect ERP is an all-in-one, AI-powered platform to streamline university operations and enhance the educational experience.
