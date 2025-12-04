@@ -52,7 +52,8 @@ export default function LoginPage() {
   }, [user, isUserLoading, router]);
 
    useEffect(() => {
-    if (!recaptchaVerifierRef.current && auth) {
+    // We need to check for auth.app to ensure auth is fully initialized.
+    if (!recaptchaVerifierRef.current && auth?.app) {
       // Ensure the container is empty before creating a new verifier
       const container = document.getElementById('recaptcha-container');
       if (container) {
