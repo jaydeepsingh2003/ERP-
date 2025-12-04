@@ -220,7 +220,7 @@ export default function TimetableGenerationPage() {
                                             <div key={i} className="text-xs p-1 rounded-md bg-muted mb-1">
                                                 <p className="font-bold">{entry.courseCode}</p>
                                                 <p>{entry.facultyName}</p>
-                                                <p><Badge variant="outline">{entry.roomLocation}</Badge></p>
+                                                <div><Badge variant="outline">{entry.roomLocation}</Badge></div>
                                             </div>
                                         ))}
                                     </TableCell>
