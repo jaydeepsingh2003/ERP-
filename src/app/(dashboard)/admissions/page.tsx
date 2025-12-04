@@ -31,7 +31,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { nanoid } from 'nanoid';
-import { sendWelcomeEmail } from '@/lib/email-service';
+import { sendWelcomeSms } from '@/lib/sms-service';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
@@ -93,6 +93,7 @@ function ApplicationRow({ application }: { application: any }) {
         setIsUpdating(true);
         const applicantEmail = selectedApp.formData.email;
         const applicantName = selectedApp.formData.fullName;
+        const applicantPhone = selectedApp.formData.mobileNumber;
 
         // This is a placeholder for a secure password generation and email sending mechanism
         const tempPassword = nanoid(10);
@@ -144,11 +145,10 @@ function ApplicationRow({ application }: { application: any }) {
                 updatedAt: serverTimestamp(),
             });
 
-            // 5. Send welcome email with login details
-            await sendWelcomeEmail({
-                to: applicantEmail,
+            // 5. Send welcome SMS with login details
+            await sendWelcomeSms({
+                to: applicantPhone,
                 name: applicantName,
-                program: selectedApp.formData.program,
                 username: applicantEmail,
                 password: tempPassword,
             });
@@ -156,7 +156,7 @@ function ApplicationRow({ application }: { application: any }) {
 
             toast({
                 title: 'Application Approved & User Created',
-                description: `${applicantName} is now an admitted student. A welcome email has been sent.`,
+                description: `${applicantName} is now an admitted student. A welcome SMS has been sent.`,
             });
             setSelectedApp(null);
         } catch (e: any) {
