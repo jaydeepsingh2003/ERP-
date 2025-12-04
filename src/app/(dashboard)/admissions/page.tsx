@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -31,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { nanoid } from 'nanoid';
 import { sendWelcomeEmail } from '@/lib/email-service';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 
 const statusVariant: { [key: string]: 'default' | 'secondary' | 'destructive' | 'outline' } = {
   submitted: 'secondary',
@@ -47,7 +49,7 @@ const fraudRiskVariant: { [key: string]: 'default' | 'destructive' | 'outline' }
 
 
 function ApplicationRow({ application }: { application: any }) {
-    const { firestore } = useFirebase();
+    const { firestore, auth } = useFirebase();
     const { toast } = useToast();
     const [selectedApp, setSelectedApp] = React.useState<any | null>(null);
     const [aiReview, setAiReview] = React.useState<ReviewApplicationOutput | null>(null);
@@ -86,22 +88,24 @@ function ApplicationRow({ application }: { application: any }) {
     };
 
     const handleApprove = async () => {
-        if (!selectedApp) return;
+        if (!selectedApp || !auth) return;
 
         setIsUpdating(true);
         const applicantEmail = selectedApp.formData.email;
         const applicantName = selectedApp.formData.fullName;
 
-        // In a real app, this should be a securely generated random ID
-        const studentId = applicantEmail.split('@')[0] + nanoid(4); 
         // This is a placeholder for a secure password generation and email sending mechanism
         const tempPassword = nanoid(10);
 
         try {
-            // 1. Create User Document
-            const userRef = doc(firestore, 'users', studentId);
+            // 1. Create the user in Firebase Authentication
+            const userCredential = await createUserWithEmailAndPassword(auth, applicantEmail, tempPassword);
+            const newUserId = userCredential.user.uid;
+
+            // 2. Create User Document in Firestore
+            const userRef = doc(firestore, 'users', newUserId);
             const newUser = {
-                uid: studentId,
+                uid: newUserId,
                 role: 'student',
                 email: applicantEmail,
                 displayName: applicantName,
@@ -113,10 +117,10 @@ function ApplicationRow({ application }: { application: any }) {
             };
             await setDoc(userRef, newUser);
 
-            // 2. Create Student Profile Document
-            const studentProfileRef = doc(firestore, 'students', studentId);
+            // 3. Create Student Profile Document
+            const studentProfileRef = doc(firestore, 'students', newUserId);
             const newStudentProfile = {
-                userId: studentId,
+                userId: newUserId,
                 admissionStatus: 'admitted',
                 program: selectedApp.formData.program,
                 batch: new Date().getFullYear().toString(),
@@ -132,15 +136,15 @@ function ApplicationRow({ application }: { application: any }) {
             };
             await setDoc(studentProfileRef, newStudentProfile);
 
-            // 3. Update Application Status and link studentRef
+            // 4. Update Application Status and link studentRef
             const appRef = doc(firestore, 'applications', selectedApp.id);
             await updateDoc(appRef, {
                 status: 'approved',
-                studentRef: studentId,
+                studentRef: newUserId,
                 updatedAt: serverTimestamp(),
             });
 
-            // 4. Send welcome email with login details
+            // 5. Send welcome email with login details
             await sendWelcomeEmail({
                 to: applicantEmail,
                 name: applicantName,
@@ -155,13 +159,22 @@ function ApplicationRow({ application }: { application: any }) {
                 description: `${applicantName} is now an admitted student. A welcome email has been sent.`,
             });
             setSelectedApp(null);
-        } catch (e) {
+        } catch (e: any) {
             console.error("Error during approval process:", e);
-            toast({
-                variant: 'destructive',
-                title: 'Approval Failed',
-                description: 'Could not approve the application or create the user.',
-            });
+             // Handle specific auth errors if needed
+            if (e.code === 'auth/email-already-in-use') {
+                 toast({
+                    variant: 'destructive',
+                    title: 'User Exists',
+                    description: 'A user with this email address already exists.',
+                });
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Approval Failed',
+                    description: 'Could not approve the application or create the user.',
+                });
+            }
             // Example of how to use the error emitter for a complex operation
             errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'users or students', operation: 'create', requestResourceData: { applicantEmail } }));
         } finally {
@@ -174,8 +187,8 @@ function ApplicationRow({ application }: { application: any }) {
         if (!selectedApp) return;
 
         setIsUpdating(true);
+        const appRef = doc(firestore, 'applications', selectedApp.id);
         try {
-            const appRef = doc(firestore, 'applications', selectedApp.id);
             await updateDoc(appRef, {
                 status: status,
                 updatedAt: serverTimestamp(),
@@ -205,8 +218,8 @@ function ApplicationRow({ application }: { application: any }) {
                 <TableCell className="font-medium">
                     {applicantName}
                 </TableCell>
-                <TableCell>{application.formData.program}</TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">{application.formData.program}</TableCell>
+                <TableCell className="hidden sm:table-cell">
                     {application.submittedAt?.toDate ? format(application.submittedAt.toDate(), 'PPP') : 'N/A'}
                 </TableCell>
                 <TableCell>
@@ -315,8 +328,8 @@ export default function AdmissionsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Applicant Name</TableHead>
-                <TableHead>Program</TableHead>
-                <TableHead>Date Submitted</TableHead>
+                <TableHead className="hidden md:table-cell">Program</TableHead>
+                <TableHead className="hidden sm:table-cell">Date Submitted</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
