@@ -28,14 +28,14 @@ export default function TimetableGenerationPage() {
     const [selectedBlockType, setSelectedBlockType] = React.useState<'regular' | 'exam' | 'all'>('all');
 
     // Fetch all necessary data
-    const blocksQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'blocks'), where('status', '==', 'draft')) : null, [firestore]);
-    const { data: draftBlocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
+    const blocksQuery = useMemoFirebase(() => firestore ? collection(firestore, 'blocks') : null, [firestore]);
+    const { data: allBlocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
 
     const filteredBlocks = React.useMemo(() => {
-        if (!draftBlocks) return [];
-        if (selectedBlockType === 'all') return draftBlocks;
-        return draftBlocks.filter(b => b.type === selectedBlockType);
-    }, [draftBlocks, selectedBlockType]);
+        if (!allBlocks) return [];
+        if (selectedBlockType === 'all') return allBlocks;
+        return allBlocks.filter(b => b.type === selectedBlockType);
+    }, [allBlocks, selectedBlockType]);
 
     const coursesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]);
     const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
@@ -60,7 +60,7 @@ export default function TimetableGenerationPage() {
         return counts;
     }, [students]);
 
-    const selectedBlock = draftBlocks?.find(b => b.id === selectedBlockId);
+    const selectedBlock = allBlocks?.find(b => b.id === selectedBlockId);
 
     const handleGenerate = async () => {
         if (!selectedBlock || !courses || !rooms || !faculty || !students) {
@@ -153,7 +153,7 @@ export default function TimetableGenerationPage() {
         <CardHeader>
           <CardTitle>Generate a New Timetable</CardTitle>
           <CardDescription>
-            Select a 'draft' scheduling block and let the AI create an optimized, conflict-free timetable.
+            Select a scheduling block and let the AI create an optimized, conflict-free timetable.
           </CardDescription>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 items-end">
             <div className="space-y-2">
@@ -170,13 +170,13 @@ export default function TimetableGenerationPage() {
                 </Select>
             </div>
              <div className="space-y-2">
-                <Label>Draft Block</Label>
+                <Label>Block</Label>
                 <Select onValueChange={setSelectedBlockId} value={selectedBlockId || ''} disabled={isLoadingBlocks || !selectedBlockType}>
                     <SelectTrigger>
-                        <SelectValue placeholder={isLoadingBlocks ? "Loading blocks..." : "Select a Draft Block"} />
+                        <SelectValue placeholder={isLoadingBlocks ? "Loading blocks..." : "Select a Block"} />
                     </SelectTrigger>
                     <SelectContent>
-                        {filteredBlocks?.map(b => <SelectItem key={b.id} value={b.id}>Block starting {b.dateRange.start.toDate().toLocaleDateString()}</SelectItem>)}
+                        {filteredBlocks?.map(b => <SelectItem key={b.id} value={b.id}>Block starting {b.dateRange.start.toDate().toLocaleDateString()} ({b.status})</SelectItem>)}
                     </SelectContent>
                 </Select>
              </div>
