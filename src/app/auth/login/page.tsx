@@ -4,14 +4,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
@@ -21,13 +13,9 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
-  getMultiFactorResolver,
-  PhoneAuthProvider,
-  PhoneMultiFactorGenerator,
-  RecaptchaVerifier,
 } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 const loginHeroImage = PlaceHolderImages.find(img => img.id === 'login-hero');
@@ -40,10 +28,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [mfaResolver, setMfaResolver] = useState<any>(null);
-  const [verificationCode, setVerificationCode] = useState('');
-  const [verificationId, setVerificationId] = useState('');
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -51,22 +35,8 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-   useEffect(() => {
-    // We need to check for auth.app to ensure auth is fully initialized.
-    if (!recaptchaVerifierRef.current && auth?.app) {
-      // Ensure the container is empty before creating a new verifier
-      const container = document.getElementById('recaptcha-container');
-      if (container) {
-        container.innerHTML = '';
-      }
-      recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible',
-      });
-    }
-  }, [auth]);
-
-
   const handleGoogleSignIn = async () => {
+    if (!auth) return;
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
@@ -80,49 +50,15 @@ export default function LoginPage() {
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!auth) return;
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
       toast({ title: 'Success', description: 'Logged in successfully.' });
       router.push('/auth/post-login');
     } catch (error: any) {
-      if (error.code === 'auth/multi-factor-required' && recaptchaVerifierRef.current) {
-        const resolver = getMultiFactorResolver(auth, error);
-        setMfaResolver(resolver);
-        
-        const phoneInfoOptions = {
-          multiFactorHint: resolver.hints[0],
-          session: resolver.session,
-        };
-
-        const phoneAuthProvider = new PhoneAuthProvider(auth);
-        const verId = await phoneAuthProvider.verifyPhoneNumber(phoneInfoOptions, recaptchaVerifierRef.current);
-        setVerificationId(verId);
-        toast({ title: "Verification Code Sent", description: "A code has been sent to your registered phone number." });
-      } else {
-        console.error(error);
-        toast({ variant: 'destructive', title: 'Error', description: error.message });
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleMfaSignIn = async () => {
-    if (!mfaResolver || !verificationId || !verificationCode) return;
-    setIsLoading(true);
-
-    const cred = PhoneAuthProvider.credential(verificationId, verificationCode);
-    const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
-
-    try {
-      await mfaResolver.resolveSignIn(multiFactorAssertion);
-      toast({ title: 'Success', description: 'Logged in successfully.' });
-      setMfaResolver(null); // Close dialog
-      router.push('/auth/post-login');
-    } catch (error: any) {
-      console.error('MFA sign-in error', error);
-      toast({ variant: 'destructive', title: 'MFA Error', description: 'Could not verify code. Please try again.' });
+      console.error(error);
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
     } finally {
       setIsLoading(false);
     }
@@ -134,7 +70,6 @@ export default function LoginPage() {
 
   return (
     <>
-      <div id="recaptcha-container"></div>
       <div className="w-full lg:grid lg:min-h-screen lg:grid-cols-2 xl:min-h-screen">
         <div className="flex items-center justify-center py-12 px-4">
           <div className="mx-auto grid w-[350px] gap-6">
@@ -167,8 +102,14 @@ export default function LoginPage() {
                 </Button>
               </div>
             </form>
+            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                Login with Google
+            </Button>
             <div className="mt-4 text-center text-sm">
-              Received an admission confirmation? Check your SMS for login details.
+              Don't have an account?{' '}
+              <Link href="/apply" className="underline">
+                Apply Now
+              </Link>
             </div>
           </div>
         </div>
@@ -185,34 +126,6 @@ export default function LoginPage() {
           )}
         </div>
       </div>
-      
-      <Dialog open={!!mfaResolver} onOpenChange={(open) => !open && setMfaResolver(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Two-Factor Authentication</DialogTitle>
-            <DialogDescription>
-              A verification code has been sent to your phone. Please enter it below.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="mfa-code">Verification Code</Label>
-              <Input
-                id="mfa-code"
-                placeholder="Enter 6-digit code"
-                value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setMfaResolver(null)}>Cancel</Button>
-            <Button onClick={handleMfaSignIn} disabled={isLoading}>
-              {isLoading ? 'Verifying...' : 'Verify & Sign In'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
