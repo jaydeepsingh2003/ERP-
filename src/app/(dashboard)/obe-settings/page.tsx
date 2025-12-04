@@ -103,12 +103,21 @@ function VisionMissionForm() {
   const onSubmit = async (data: VisionMissionValues) => {
     if (!visionRef || !missionRef) return;
     try {
-      await updateDoc(visionRef, { text: data.vision });
-      await updateDoc(missionRef, { text: data.mission });
+      // Using Promise.all to update both documents concurrently
+      await Promise.all([
+        updateDoc(visionRef, { text: data.vision }),
+        updateDoc(missionRef, { text: data.mission })
+      ]);
       toast({ title: 'Success', description: 'Vision and Mission have been updated.' });
     } catch (error: any) {
-        console.error(error)
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not update statements.' });
+        console.error("Failed to update vision/mission", error);
+         // Emit a more generic error since it could be one of two paths
+        const permissionError = new FirestorePermissionError({
+            path: 'vision/main or mission/main',
+            operation: 'update',
+            requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
     }
   };
 
