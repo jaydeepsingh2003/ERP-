@@ -1,14 +1,22 @@
 'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Bell, Check, Clock, AlertTriangle, PlusCircle } from 'lucide-react';
+import { Bell, Check, Clock, AlertTriangle, PlusCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
 import type { Notification } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useFirebase, useQuery, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
-import { collection, orderBy, query, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, orderBy, query, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { Loader } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +26,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -179,6 +198,171 @@ function CreateNotificationDialog({ users, isLoadingUsers }: { users: any[], isL
     )
 }
 
+function EditNotificationDialog({ notification, users, isLoadingUsers }: { notification: any, users: any[], isLoadingUsers: boolean }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    
+    const form = useForm<NotificationFormValues>({
+        resolver: zodResolver(notificationSchema),
+        defaultValues: {
+            userId: notification.to,
+            type: notification.type,
+            message: notification.message,
+        },
+    });
+
+    const userOptions = users.map(u => ({ value: u.uid, label: `${u.displayName} (${u.email})` }));
+
+    const onSubmit = async (data: NotificationFormValues) => {
+        if (!firestore) return;
+
+        const notificationRef = doc(firestore, 'notifications', notification.id);
+        const updatedData = {
+            to: data.userId,
+            type: data.type,
+            message: data.message,
+            updatedAt: serverTimestamp(),
+        }
+
+        try {
+            await updateDoc(notificationRef, updatedData);
+            toast({ title: 'Notification Updated', description: 'The notification has been updated.' });
+            setOpen(false);
+        } catch (error) {
+            console.error('Failed to update notification', error);
+            const permissionError = new FirestorePermissionError({
+                path: notificationRef.path,
+                operation: 'update',
+                requestResourceData: updatedData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                <DialogTrigger asChild>
+                    <button className="w-full text-left flex items-center"><Edit className="mr-2"/> Edit</button>
+                </DialogTrigger>
+            </DropdownMenuItem>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Edit Notification</DialogTitle>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                        <FormField
+                            control={form.control}
+                            name="userId"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Recipient</FormLabel>
+                                    <FormControl>
+                                        <ComboBox
+                                            options={userOptions}
+                                            value={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select a user..."
+                                            searchPlaceholder="Search users..."
+                                            noResultsText="No users found."
+                                            disabled={isLoadingUsers}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="type"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Type</FormLabel>
+                                     <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger><SelectValue /></SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="General">General</SelectItem>
+                                            <SelectItem value="Alert">Alert</SelectItem>
+                                            <SelectItem value="Admissions">Admissions</SelectItem>
+                                            <SelectItem value="Attendance">Attendance</SelectItem>
+                                            <SelectItem value="OBE">OBE</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="message"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Message</FormLabel>
+                                    <FormControl>
+                                        <Textarea {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <DialogFooter>
+                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+                             <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function DeleteNotificationDialog({ notification }: { notification: any }) {
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+
+    const handleDelete = async () => {
+        if (!firestore) return;
+        const notificationRef = doc(firestore, 'notifications', notification.id);
+        try {
+            await deleteDoc(notificationRef);
+            toast({ title: 'Notification Deleted', variant: 'destructive' });
+        } catch (error) {
+            console.error('Failed to delete notification', error);
+            const permissionError = new FirestorePermissionError({
+                path: notificationRef.path,
+                operation: 'delete',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+    }
+
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger asChild>
+                 <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                    <Trash className="mr-2"/> Delete
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>This will permanently delete this notification. This action cannot be undone.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Yes, delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 
 const typeIcon: { [key: string]: React.ElementType } = {
     Admissions: Bell,
@@ -250,7 +434,23 @@ export default function NotificationsPage() {
                         <span className="ml-2 font-mono text-xs">To: {notification.to.substring(0, 8)}...</span>
                         </div>
                     </div>
-                    {!notification.read && <div className="h-2 w-2 rounded-full bg-primary mt-1.5" title="Unread"></div>}
+                    <div className="flex items-center gap-2">
+                         {!notification.read && <div className="h-2 w-2 rounded-full bg-primary" title="Unread"></div>}
+                         <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <span className="sr-only">Open menu</span>
+                                    <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <EditNotificationDialog notification={notification} users={users || []} isLoadingUsers={isLoadingUsers} />
+                                <DropdownMenuSeparator />
+                                <DeleteNotificationDialog notification={notification} />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                     </div>
                 );
                 })
