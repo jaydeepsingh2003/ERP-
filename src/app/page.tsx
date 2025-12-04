@@ -85,13 +85,11 @@ export default function LandingPage() {
            <Button variant="ghost" asChild>
             <Link href="/apply">Apply Now</Link>
           </Button>
-          <Button asChild>
-            <Link href="/auth/login">Login <ArrowRight className="ml-2 h-4 w-4" /></Link>
-          </Button>
+          
         </nav>
         <div className="md:hidden">
              <Button asChild>
-                <Link href="/auth/login">Login</Link>
+                <Link href="/apply">Apply Now</Link>
             </Button>
         </div>
       </header>
