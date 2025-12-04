@@ -265,37 +265,49 @@ function ApplicationRow({ application }: { application: any }) {
             </TableRow>
 
             <Dialog open={!!selectedApp} onOpenChange={(isOpen) => !isOpen && setSelectedApp(null)}>
-                <DialogContent className="sm:max-w-3xl">
+                <DialogContent className="sm:max-w-4xl">
                 <DialogHeader>
                     <DialogTitle>Application Review: {selectedApp?.formData.fullName}</DialogTitle>
                     <DialogDescription>
                         AI-powered analysis for the application. Review and take action below.
                     </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="max-h-[60vh] pr-6">
-                    <div className="grid md:grid-cols-2 gap-4 py-4">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-base">Applicant Details</CardTitle>
-                            </CardHeader>
-                            <CardContent className="text-sm space-y-2">
+                <div className="grid md:grid-cols-2 gap-4 py-4 max-h-[70vh]">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base">Applicant Details</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                           <ScrollArea className="h-[45vh]">
+                             <div className="text-sm space-y-3 pr-4">
                                 <p><strong>Program:</strong> {selectedApp?.formData.program}</p>
                                 <p><strong>Email:</strong> {selectedApp?.formData.email}</p>
+                                <p><strong>Mobile:</strong> {selectedApp?.formData.mobileNumber}</p>
                                 <p><strong>Submitted:</strong> {selectedApp?.submittedAt?.toDate ? format(selectedApp.submittedAt.toDate(), 'PPP') : 'N/A'}</p>
+                                <p><strong>DOB:</strong> {selectedApp?.formData.dateOfBirth}</p>
+                                <p><strong>Gender:</strong> {selectedApp?.formData.gender}</p>
+                                <p><strong>Address:</strong> {selectedApp?.formData.permanentAddress}</p>
+                                <p><strong>Father's Name:</strong> {selectedApp?.formData.fatherName}</p>
                                 <p><strong>10th %:</strong> {selectedApp?.formData.marks10}</p>
                                 <p><strong>12th %:</strong> {selectedApp?.formData.marks12}</p>
-                            </CardContent>
-                        </Card>
+                                <p><strong>PCM %:</strong> {selectedApp?.formData.pcmPercentage}</p>
+                                <p><strong>Entrance Exam:</strong> {selectedApp?.formData.entranceExamName}</p>
+                                <p><strong>Exam Rank:</strong> {selectedApp?.formData.entranceExamRank}</p>
+                            </div>
+                           </ScrollArea>
+                        </CardContent>
+                    </Card>
 
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary" /> AI Analysis</CardTitle>
-                            </CardHeader>
-                            <CardContent>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="text-primary" /> AI Analysis</CardTitle>
+                        </CardHeader>
+                         <CardContent>
+                            <ScrollArea className="h-[45vh]">
                                 {isLoading && <div className="flex items-center justify-center p-8"><Loader className="animate-spin" /></div>}
                                 {error && <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
                                 {aiReview && (
-                                    <div className="space-y-3 text-sm">
+                                    <div className="space-y-3 text-sm pr-4">
                                         <div className="flex justify-between items-center">
                                             <span className="font-semibold">Overall Score:</span>
                                             <Badge className="text-base">{aiReview.overallScore}/100</Badge>
@@ -318,10 +330,10 @@ function ApplicationRow({ application }: { application: any }) {
                                         </div>
                                     </div>
                                 )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                </ScrollArea>
+                            </ScrollArea>
+                        </CardContent>
+                    </Card>
+                </div>
                 <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between w-full pt-4">
                      <Button variant="outline" onClick={() => setSelectedApp(null)} disabled={isUpdating}>Close</Button>
                      <div className="flex justify-end gap-2">
