@@ -54,6 +54,7 @@ import {
   deleteDoc,
   serverTimestamp,
   collectionGroup,
+  setDoc,
 } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -103,10 +104,9 @@ function VisionMissionForm() {
   const onSubmit = async (data: VisionMissionValues) => {
     if (!visionRef || !missionRef) return;
     try {
-      // Using Promise.all to update both documents concurrently
       await Promise.all([
-        updateDoc(visionRef, { text: data.vision }),
-        updateDoc(missionRef, { text: data.mission })
+        setDoc(visionRef, { text: data.vision }, { merge: true }),
+        setDoc(missionRef, { text: data.mission }, { merge: true })
       ]);
       toast({ title: 'Success', description: 'Vision and Mission have been updated.' });
     } catch (error: any) {
@@ -114,7 +114,7 @@ function VisionMissionForm() {
          // Emit a more generic error since it could be one of two paths
         const permissionError = new FirestorePermissionError({
             path: 'vision/main or mission/main',
-            operation: 'update',
+            operation: 'write',
             requestResourceData: data,
         });
         errorEmitter.emit('permission-error', permissionError);
