@@ -88,105 +88,124 @@ function ApplicationRow({ application }: { application: any }) {
     };
 
     const handleApprove = async () => {
-        if (!selectedApp || !auth) return;
+        if (!selectedApp || !auth || !firestore) return;
 
         setIsUpdating(true);
-        const applicantEmail = selectedApp.formData.email;
-        const applicantName = selectedApp.formData.fullName;
-        const applicantPhone = selectedApp.formData.mobileNumber;
-
-        // The user's password will be their phone number.
-        const password = applicantPhone;
-
-        if (!password) {
-            toast({
-                variant: 'destructive',
-                title: 'Approval Failed',
-                description: 'Applicant phone number is missing and is required for the password.',
-            });
-            setIsUpdating(false);
-            return;
-        }
-
+        
         try {
-            // 1. Create the user in Firebase Authentication
-            const userCredential = await createUserWithEmailAndPassword(auth, applicantEmail, password);
-            const newUserId = userCredential.user.uid;
+            // Check if user already exists for this application
+            if (selectedApp.studentRef) {
+                // User exists, just update statuses
+                const appRef = doc(firestore, 'applications', selectedApp.id);
+                await updateDoc(appRef, {
+                    status: 'approved',
+                    updatedAt: serverTimestamp(),
+                });
 
-            // 2. Create User Document in Firestore
-            const userRef = doc(firestore, 'users', newUserId);
-            const newUser = {
-                uid: newUserId,
-                role: 'student',
-                email: applicantEmail,
-                displayName: applicantName,
-                phone: selectedApp.formData.mobileNumber,
-                photoURL: '',
-                profileCompleted: false,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-            };
-            await setDoc(userRef, newUser);
+                const studentProfileRef = doc(firestore, 'students', selectedApp.studentRef);
+                await updateDoc(studentProfileRef, {
+                    admissionStatus: 'admitted',
+                    updatedAt: serverTimestamp(),
+                });
 
-            // 3. Create Student Profile Document
-            const studentProfileRef = doc(firestore, 'students', newUserId);
-            const newStudentProfile = {
-                userId: newUserId,
-                admissionStatus: 'admitted',
-                program: selectedApp.formData.program,
-                batch: new Date().getFullYear().toString(),
-                documents: {},
-                personalInfo: {
-                    dateOfBirth: selectedApp.formData.dateOfBirth,
-                    address: selectedApp.formData.permanentAddress,
-                    guardianName: selectedApp.formData.fatherName,
-                    gender: selectedApp.formData.gender,
-                },
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-            };
-            await setDoc(studentProfileRef, newStudentProfile);
+                toast({
+                    title: 'Application Re-Approved',
+                    description: `${selectedApp.formData.fullName}'s status has been updated to approved.`,
+                });
 
-            // 4. Update Application Status and link studentRef
-            const appRef = doc(firestore, 'applications', selectedApp.id);
-            await updateDoc(appRef, {
-                status: 'approved',
-                studentRef: newUserId,
-                updatedAt: serverTimestamp(),
-            });
+            } else {
+                // User does not exist, proceed with full creation flow
+                const applicantEmail = selectedApp.formData.email;
+                const applicantName = selectedApp.formData.fullName;
+                const applicantPhone = selectedApp.formData.mobileNumber;
+                const password = applicantPhone; // Use phone number as password
 
-            // 5. Send welcome SMS with login details
-            await sendWelcomeSms({
-                to: applicantPhone,
-                name: applicantName,
-                username: applicantEmail,
-                password: password,
-            });
+                if (!password) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Approval Failed',
+                        description: 'Applicant phone number is missing and is required for the password.',
+                    });
+                    setIsUpdating(false);
+                    return;
+                }
 
+                // 1. Create the user in Firebase Authentication
+                const userCredential = await createUserWithEmailAndPassword(auth, applicantEmail, password);
+                const newUserId = userCredential.user.uid;
 
-            toast({
-                title: 'Application Approved & User Created',
-                description: `${applicantName} is now an admitted student. A welcome SMS has been sent.`,
-            });
+                // 2. Create User Document in Firestore
+                const userRef = doc(firestore, 'users', newUserId);
+                const newUser = {
+                    uid: newUserId,
+                    role: 'student',
+                    email: applicantEmail,
+                    displayName: applicantName,
+                    phone: selectedApp.formData.mobileNumber,
+                    photoURL: '',
+                    profileCompleted: false,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                };
+                await setDoc(userRef, newUser);
+
+                // 3. Create Student Profile Document
+                const studentProfileRef = doc(firestore, 'students', newUserId);
+                const newStudentProfile = {
+                    userId: newUserId,
+                    admissionStatus: 'admitted',
+                    program: selectedApp.formData.program,
+                    batch: new Date().getFullYear().toString(),
+                    documents: {},
+                    personalInfo: {
+                        dateOfBirth: selectedApp.formData.dateOfBirth,
+                        address: selectedApp.formData.permanentAddress,
+                        guardianName: selectedApp.formData.fatherName,
+                        gender: selectedApp.formData.gender,
+                    },
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                };
+                await setDoc(studentProfileRef, newStudentProfile);
+
+                // 4. Update Application Status and link studentRef
+                const appRef = doc(firestore, 'applications', selectedApp.id);
+                await updateDoc(appRef, {
+                    status: 'approved',
+                    studentRef: newUserId, // Link the user to the application
+                    updatedAt: serverTimestamp(),
+                });
+
+                // 5. Send welcome SMS with login details
+                await sendWelcomeSms({
+                    to: applicantPhone,
+                    name: applicantName,
+                    username: applicantEmail,
+                    password: password,
+                });
+
+                toast({
+                    title: 'Application Approved & User Created',
+                    description: `${applicantName} is now an admitted student. A welcome SMS has been sent.`,
+                });
+            }
             setSelectedApp(null);
         } catch (e: any) {
             console.error("Error during approval process:", e);
-             // Handle specific auth errors if needed
             if (e.code === 'auth/email-already-in-use') {
                  toast({
                     variant: 'destructive',
                     title: 'User Exists',
-                    description: 'A user with this email address already exists.',
+                    description: 'A user with this email address already exists but is not linked to this application. Please check records.',
                 });
             } else {
                 toast({
                     variant: 'destructive',
                     title: 'Approval Failed',
-                    description: 'Could not approve the application or create the user.',
+                    description: e.message || 'Could not approve the application or create the user.',
                 });
             }
-            // Example of how to use the error emitter for a complex operation
-            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'users or students', operation: 'create', requestResourceData: { applicantEmail } }));
+            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'users or students', operation: 'create', requestResourceData: { email: selectedApp.formData.email } }));
         } finally {
             setIsUpdating(false);
         }
@@ -203,9 +222,19 @@ function ApplicationRow({ application }: { application: any }) {
                 status: status,
                 updatedAt: serverTimestamp(),
             });
+
+            // If the application has a linked user, update their student profile status as well
+            if (selectedApp.studentRef) {
+                const studentProfileRef = doc(firestore, 'students', selectedApp.studentRef);
+                await updateDoc(studentProfileRef, {
+                    admissionStatus: status, // Mirror the status
+                    updatedAt: serverTimestamp(),
+                });
+            }
+
             toast({
                 title: 'Status Updated',
-                description: `Application has been ${status}.`,
+                description: `Application has been moved to ${status}.`,
             });
             setSelectedApp(null); // Close dialog on success
         } catch (error) {
