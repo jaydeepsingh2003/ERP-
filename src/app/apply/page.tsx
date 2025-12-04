@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader, ArrowRight } from 'lucide-react';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Logo } from '@/components/logo';
+import jsPDF from 'jspdf';
 
 const applicationSchema = z.object({
   // Personal Info
@@ -121,6 +122,87 @@ function AdmissionForm() {
     },
   });
 
+  const generatePdf = (data: ApplicationFormValues) => {
+    const doc = new jsPDF();
+    let y = 15;
+
+    const addSection = (title: string) => {
+      if (y > 260) { doc.addPage(); y = 15; }
+      doc.setFont('helvetica', 'bold');
+      doc.text(title, 10, y);
+      doc.setFont('helvetica', 'normal');
+      y += 8;
+    }
+
+    const addField = (label: string, value: string | number | undefined | null) => {
+       if (y > 270) { doc.addPage(); y = 15; }
+       if (value) {
+         doc.text(`${label}:`, 15, y);
+         doc.text(String(value), 65, y);
+         y += 7;
+       }
+    }
+    
+    doc.setFontSize(18);
+    doc.text("Admission Application Summary", 105, 10, { align: 'center'});
+    doc.setFontSize(11);
+
+    addSection("Personal Information");
+    addField("Full Name", data.fullName);
+    addField("Date of Birth", data.dateOfBirth);
+    addField("Gender", data.gender);
+    addField("Category", data.category);
+    addField("Nationality", data.nationality);
+    addField("Domicile", data.domicile);
+    addField("Blood Group", data.bloodGroup);
+    addField("Aadhaar Number", data.aadhaarNumber);
+    addField("Mobile Number", data.mobileNumber);
+    addField("Email", data.email);
+    addField("Permanent Address", data.permanentAddress);
+
+    addSection("Parent / Guardian Details");
+    addField("Father's Name", data.fatherName);
+    addField("Mother's Name", data.motherName);
+    addField("Father's Occupation", data.fatherOccupation);
+    addField("Mother's Occupation", data.motherOccupation);
+    addField("Annual Family Income (INR)", data.annualFamilyIncome);
+
+    addSection("Academic Details");
+    addField("Qualifying Exam Status", data.qualifyingExamStatus);
+    y += 5;
+    doc.setFont('helvetica', 'bold');
+    doc.text("Class 10th Details", 15, y);
+    y += 7;
+    doc.setFont('helvetica', 'normal');
+    addField("Board", data.board10);
+    addField("School", data.school10);
+    addField("Year of Passing", data.year10);
+    addField("Roll Number", data.rollNumber10);
+    addField("Percentage", `${data.marks10}%`);
+
+    y += 5;
+    doc.setFont('helvetica', 'bold');
+    doc.text("Class 12th Details", 15, y);
+    y += 7;
+    doc.setFont('helvetica', 'normal');
+    addField("Board", data.board12);
+    addField("School/College", data.school12);
+    addField("Year of Passing", data.year12);
+    addField("Roll Number", data.rollNumber12);
+    addField("Aggregate %", `${data.marks12}%`);
+    addField("PCM %", `${data.pcmPercentage}%`);
+
+    addSection("Entrance Exam");
+    addField("Exam Name", data.entranceExamName);
+    addField("Roll Number", data.entranceExamRollNumber);
+    addField("Rank/Score", data.entranceExamRank);
+    
+    addSection("Preferences");
+    addField("Preferred Stream", data.preferredStream);
+
+    doc.save(`Application-${data.fullName.replace(/ /g, '_')}.pdf`);
+  }
+
   const onSubmit: SubmitHandler<ApplicationFormValues> = async (data) => {
     if (!firestore) {
       toast({
@@ -160,8 +242,10 @@ function AdmissionForm() {
 
       toast({
         title: "Application Submitted!",
-        description: "Your application has been received. We will review it shortly and contact you via email upon approval.",
+        description: "Your application has been received and is being downloaded.",
       });
+
+      generatePdf(data);
       form.reset();
     } catch (error) {
       console.error("Error submitting application:", error);
