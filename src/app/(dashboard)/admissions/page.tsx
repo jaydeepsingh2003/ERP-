@@ -95,12 +95,22 @@ function ApplicationRow({ application }: { application: any }) {
         const applicantName = selectedApp.formData.fullName;
         const applicantPhone = selectedApp.formData.mobileNumber;
 
-        // This is a placeholder for a secure password generation and email sending mechanism
-        const tempPassword = nanoid(10);
+        // The user's password will be their phone number.
+        const password = applicantPhone;
+
+        if (!password) {
+            toast({
+                variant: 'destructive',
+                title: 'Approval Failed',
+                description: 'Applicant phone number is missing and is required for the password.',
+            });
+            setIsUpdating(false);
+            return;
+        }
 
         try {
             // 1. Create the user in Firebase Authentication
-            const userCredential = await createUserWithEmailAndPassword(auth, applicantEmail, tempPassword);
+            const userCredential = await createUserWithEmailAndPassword(auth, applicantEmail, password);
             const newUserId = userCredential.user.uid;
 
             // 2. Create User Document in Firestore
@@ -150,7 +160,7 @@ function ApplicationRow({ application }: { application: any }) {
                 to: applicantPhone,
                 name: applicantName,
                 username: applicantEmail,
-                password: tempPassword,
+                password: password,
             });
 
 

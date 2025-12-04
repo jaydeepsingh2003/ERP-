@@ -9,7 +9,7 @@ interface WelcomeSmsProps {
     to: string; // Phone number
     name: string;
     username: string; // email
-    password: string; // This is a temporary password
+    password: string; 
 }
 
 export async function sendWelcomeSms({ to, name, username, password }: WelcomeSmsProps) {
@@ -28,7 +28,7 @@ export async function sendWelcomeSms({ to, name, username, password }: WelcomeSm
     //   body: `
     //     Welcome to CampusConnect, ${name}! Your account has been created.
     //     Username: ${username}
-    //     Temp Password: ${password}
+    //     Password: ${password}
     //     Please log in and change your password.
     //   `
     // });
@@ -41,7 +41,7 @@ export async function sendWelcomeSms({ to, name, username, password }: WelcomeSm
         
         Welcome to CampusConnect, ${name}! Your account has been created.
         Username: ${username}
-        Temp Password: ${password}
+        Password: ${password}
         Please log in and change your password.
         ----------------------------------------------------
     `);

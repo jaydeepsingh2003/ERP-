@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -160,7 +161,7 @@ export default function LoginPage() {
                   </div>
                   <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                <Button type="submit" className="w-full bg-primary hover:bg-primary/90" disabled={isLoading}>
+                <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? 'Logging in...' : 'Login'}
                 </Button>
               </div>
@@ -214,5 +215,3 @@ export default function LoginPage() {
     </>
   );
 }
-
-    
