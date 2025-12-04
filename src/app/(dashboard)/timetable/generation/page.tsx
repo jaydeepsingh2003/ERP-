@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -12,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -23,10 +25,17 @@ export default function TimetableGenerationPage() {
     const [error, setError] = React.useState<string | null>(null);
     const [aiResult, setAiResult] = React.useState<GenerateTimetableOutput | null>(null);
     const [selectedBlockId, setSelectedBlockId] = React.useState<string | null>(null);
+    const [selectedBlockType, setSelectedBlockType] = React.useState<'regular' | 'exam' | 'all'>('all');
 
     // Fetch all necessary data
     const blocksQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'blocks'), where('status', '==', 'draft')) : null, [firestore]);
     const { data: draftBlocks, isLoading: isLoadingBlocks } = useQuery(blocksQuery);
+
+    const filteredBlocks = React.useMemo(() => {
+        if (!draftBlocks) return [];
+        if (selectedBlockType === 'all') return draftBlocks;
+        return draftBlocks.filter(b => b.type === selectedBlockType);
+    }, [draftBlocks, selectedBlockType]);
 
     const coursesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'courses') : null, [firestore]);
     const { data: courses, isLoading: isLoadingCourses } = useQuery(coursesQuery);
@@ -119,10 +128,11 @@ export default function TimetableGenerationPage() {
             if (!schedule[entry.timeSlot]) {
                 schedule[entry.timeSlot] = {};
             }
-            if (!schedule[entry.timeSlot][entry.day]) {
-                schedule[entry.timeSlot][entry.day] = [];
+            const dayKey = entry.day.toLowerCase();
+            if (!schedule[entry.timeSlot][dayKey]) {
+                schedule[entry.timeSlot][dayKey] = [];
             }
-            schedule[entry.timeSlot][entry.day].push({
+            schedule[entry.timeSlot][dayKey].push({
                 courseCode: courses?.find(c => c.id === entry.courseId)?.code || '?',
                 facultyName: faculty?.find(f => f.uid === entry.facultyId)?.displayName || '?',
                 roomLocation: rooms?.find(r => r.id === entry.roomId)?.location || '?',
@@ -145,15 +155,31 @@ export default function TimetableGenerationPage() {
           <CardDescription>
             Select a 'draft' scheduling block and let the AI create an optimized, conflict-free timetable.
           </CardDescription>
-          <div className="flex flex-col md:flex-row gap-4 pt-4">
-             <Select onValueChange={setSelectedBlockId} value={selectedBlockId || ''} disabled={isLoadingBlocks}>
-                <SelectTrigger className="w-full md:w-[320px]">
-                    <SelectValue placeholder={isLoadingBlocks ? "Loading blocks..." : "Select a Draft Block"} />
-                </SelectTrigger>
-                <SelectContent>
-                    {draftBlocks?.map(b => <SelectItem key={b.id} value={b.id}>Block starting {b.dateRange.start.toDate().toLocaleDateString()}</SelectItem>)}
-                </SelectContent>
-            </Select>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 items-end">
+            <div className="space-y-2">
+                <Label>Block Type</Label>
+                <Select onValueChange={(value) => setSelectedBlockType(value as any)} value={selectedBlockType} disabled={isLoadingBlocks}>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select Block Type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Types</SelectItem>
+                        <SelectItem value="regular">Regular Classes</SelectItem>
+                        <SelectItem value="exam">Exams</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label>Draft Block</Label>
+                <Select onValueChange={setSelectedBlockId} value={selectedBlockId || ''} disabled={isLoadingBlocks || !selectedBlockType}>
+                    <SelectTrigger>
+                        <SelectValue placeholder={isLoadingBlocks ? "Loading blocks..." : "Select a Draft Block"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {filteredBlocks?.map(b => <SelectItem key={b.id} value={b.id}>Block starting {b.dateRange.start.toDate().toLocaleDateString()}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+             </div>
             <Button onClick={handleGenerate} disabled={isLoading || dataIsLoading || !selectedBlockId}>
                 {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin"/> Generating...</> : <><Bot className="mr-2 h-4 w-4" /> Generate Schedule</>}
             </Button>
@@ -190,7 +216,7 @@ export default function TimetableGenerationPage() {
                                 <TableCell className="font-mono text-xs">{slot}</TableCell>
                                 {daysOfWeek.map(day => (
                                     <TableCell key={day}>
-                                        {scheduleBySlot[slot]?.[day]?.map((entry, i) => (
+                                        {scheduleBySlot[slot]?.[day.toLowerCase()]?.map((entry, i) => (
                                             <div key={i} className="text-xs p-1 rounded-md bg-muted mb-1">
                                                 <p className="font-bold">{entry.courseCode}</p>
                                                 <p>{entry.facultyName}</p>
