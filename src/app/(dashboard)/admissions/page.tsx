@@ -69,14 +69,7 @@ function ApplicationRow({ application }: { application: any }) {
         setError(null);
         setIsLoading(true);
         try {
-            const applicationText = `
-                Program: ${app.formData.program}
-                10th Marks: ${app.formData.marks10}%
-                12th Marks: ${app.formData.marks12}%
-                PCM Percentage: ${app.formData.pcmPercentage}%
-                Entrance Exam: ${app.formData.entranceExamName || 'N/A'}
-                Entrance Exam Rank: ${app.formData.entranceExamRank || 'N/A'}
-            `;
+            const applicationText = JSON.stringify(app.formData, null, 2);
             const result = await reviewApplication({ applicationText });
             setAiReview(result);
         } catch (e) {
