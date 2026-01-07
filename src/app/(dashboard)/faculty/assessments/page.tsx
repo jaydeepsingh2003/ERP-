@@ -1,9 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader, Sparkles, PlusCircle } from 'lucide-react';
+import { Loader, Sparkles, PlusCircle, Upload } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -25,44 +26,64 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useQuery, useDoc, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, doc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
-import { generateAssessmentQuestions, GenerateAssessmentQuestionsOutput, GenerateAssessmentQuestionsInput } from '@/ai/flows/ai-generate-assessment-questions';
+import { generateAssignmentQuestionsByCourse, GenerateAssignmentQuestionsByCourseOutput } from '@/ai/flows/ai-generate-assignment-questions-by-course';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { Textarea } from '@/components/ui/textarea';
+
 
 function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: any[], isLoadingCourses: boolean }) {
   const { toast } = useToast();
   const { firestore } = useFirebase();
   const [open, setOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssessmentQuestionsOutput | null>(null);
+  const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssignmentQuestionsByCourseOutput | null>(null);
+  const [syllabusText, setSyllabusText] = React.useState<string | null>(null);
+  const [syllabusFileName, setSyllabusFileName] = React.useState<string | null>(null);
+
 
   const [selectedCourseId, setSelectedCourseId] = React.useState<string>('');
-  const [selectedCLO, setSelectedCLO] = React.useState<string>('');
-  const [questionType, setQuestionType] = React.useState<GenerateAssessmentQuestionsInput['questionType']>('multiple-choice');
-  const [numQuestions, setNumQuestions] = React.useState<number>(3);
-  const [difficulty, setDifficulty] = React.useState<GenerateAssessmentQuestionsInput['difficulty']>('medium');
   const [assessmentTitle, setAssessmentTitle] = React.useState('');
   
   const selectedCourse = myCourses.find(c => c.id === selectedCourseId);
-  const cloOptions = selectedCourse?.clo || [];
+  
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSyllabusFileName(file.name);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target?.result as string;
+        setSyllabusText(text);
+      };
+      reader.readAsText(file);
+    } else {
+        setSyllabusFileName(null);
+        setSyllabusText(null);
+    }
+  };
 
   const handleGenerate = async () => {
-    if (!selectedCLO) {
-        toast({variant: 'destructive', title: 'Error', description: 'Please select a Course Learning Outcome.'});
+    if (!selectedCourse) {
+        toast({variant: 'destructive', title: 'Error', description: 'Please select a course.'});
+        return;
+    }
+     if (!syllabusText) {
+        toast({variant: 'destructive', title: 'Error', description: 'Please upload a syllabus file.'});
         return;
     }
     setIsLoading(true);
     setGeneratedQuestions(null);
     try {
-      const result = await generateAssessmentQuestions({
-        cloDescription: selectedCLO,
-        questionType,
-        numQuestions,
-        difficulty,
+      const result = await generateAssignmentQuestionsByCourse({
+        course: selectedCourse.name,
+        semester: String(selectedCourse.semester),
+        branch: selectedCourse.program,
+        syllabusText: syllabusText,
       });
       setGeneratedQuestions(result);
       toast({ title: 'Success', description: `Generated ${result.questions.length} questions.` });
@@ -114,7 +135,7 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
         <DialogHeader>
           <DialogTitle>AI Assessment Generator</DialogTitle>
           <DialogDescription>
-            Generate and save a new assessment for one of your courses.
+            Generate and save a new assessment for one of your courses using a syllabus.
           </DialogDescription>
         </DialogHeader>
         <div className="grid md:grid-cols-2 gap-6 py-4 items-start">
@@ -132,42 +153,15 @@ function GenerateAssessmentDialog({ myCourses, isLoadingCourses }: { myCourses: 
                         </SelectContent>
                     </Select>
                 </div>
-                 <div className="space-y-2">
-                    <Label>Course Learning Outcome (CLO)</Label>
-                    <Select onValueChange={setSelectedCLO} value={selectedCLO} disabled={!selectedCourseId || cloOptions.length === 0 || isLoading}>
-                        <SelectTrigger><SelectValue placeholder={!selectedCourseId ? "Select a course first" : "Select a CLO"} /></SelectTrigger>
-                        <SelectContent>
-                            {cloOptions.map((clo: any) => <SelectItem key={clo.code} value={clo.description}>{clo.code}: {clo.description}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                <div className="space-y-2">
+                    <Label htmlFor="syllabus-upload">Syllabus File</Label>
+                    <div className="relative">
+                        <Input id="syllabus-upload" type="file" onChange={handleFileChange} className="pl-12" disabled={isLoading}/>
+                        <Upload className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    </div>
+                     {syllabusFileName && <p className="text-xs text-muted-foreground">Uploaded: {syllabusFileName}</p>}
                 </div>
-                 <div className="space-y-2">
-                    <Label>Question Type</Label>
-                    <Select onValueChange={(v) => setQuestionType(v as any)} value={questionType} disabled={isLoading}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="multiple-choice">Multiple Choice</SelectItem>
-                            <SelectItem value="short-answer">Short Answer</SelectItem>
-                            <SelectItem value="true-false">True/False</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-                 <div className="space-y-2">
-                    <Label>Number of Questions</Label>
-                    <Input type="number" min="1" max="10" value={numQuestions} onChange={e => setNumQuestions(Number(e.target.value))} disabled={isLoading}/>
-                </div>
-                 <div className="space-y-2">
-                    <Label>Difficulty Level</Label>
-                    <Select onValueChange={(v) => setDifficulty(v as any)} value={difficulty} disabled={isLoading}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="easy">Easy</SelectItem>
-                            <SelectItem value="medium">Medium</SelectItem>
-                            <SelectItem value="hard">Hard</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-                 <Button onClick={handleGenerate} disabled={isLoading || !selectedCLO}>
+                 <Button onClick={handleGenerate} disabled={isLoading || !selectedCourseId || !syllabusText}>
                     {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Questions</>}
                 </Button>
             </div>
@@ -288,3 +282,5 @@ export default function FacultyAssessmentsPage() {
     </>
   );
 }
+
+    
