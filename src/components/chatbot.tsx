@@ -19,6 +19,7 @@ export function Chatbot() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const handleSend = async () => {
     if (input.trim() === '') return;
@@ -42,9 +43,9 @@ export function Chatbot() {
   };
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg md:hidden" variant="default">
+        <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg md:hidden" variant="default" onClick={() => setOpen(true)}>
           <Bot className="h-6 w-6" />
         </Button>
       </SheetTrigger>

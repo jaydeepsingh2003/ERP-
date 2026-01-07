@@ -172,6 +172,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               ))}
             </nav>
           </div>
+            <div className="mt-auto p-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Need Help?</CardTitle>
+                    <CardDescription>
+                        Our AI assistant is here to help you with any questions.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                     <Chatbot />
+                  </CardContent>
+                </Card>
+              </div>
         </div>
       </div>
       <div className="flex flex-col">
@@ -228,9 +241,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {/* Can be used for breadcrumbs or search */}
           </div>
           <UserNav />
-          <div className="md:hidden">
-              <Chatbot />
-          </div>
+          <Chatbot />
         </header>
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
           {children}
