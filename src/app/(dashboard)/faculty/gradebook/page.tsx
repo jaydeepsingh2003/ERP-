@@ -157,7 +157,7 @@ function GradebookRow({ student, courseId, initialGrade, onGradeChange }: { stud
                     onChange={(e) => onGradeChange(student.uid, 'ia2', e.target.value)}
                 />
             </TableCell>
-            <TableCell className="text-center">
+            <TableCell className="text-center hidden sm:table-cell">
                  <Input 
                     type="number" 
                     className="w-20 mx-auto text-center"
@@ -165,7 +165,7 @@ function GradebookRow({ student, courseId, initialGrade, onGradeChange }: { stud
                     onChange={(e) => onGradeChange(student.uid, 'lab', e.target.value)}
                 />
             </TableCell>
-            <TableCell className="text-right font-bold font-mono">
+            <TableCell className="text-right font-bold font-mono hidden sm:table-cell">
                 {average}
             </TableCell>
              <TableCell className="text-right">
@@ -350,8 +350,8 @@ export default function FacultyGradebookPage() {
                   <TableHead className="hidden md:table-cell">UID</TableHead>
                   <TableHead className="text-center">IA 1</TableHead>
                   <TableHead className="text-center">IA 2</TableHead>
-                  <TableHead className="text-center">Lab</TableHead>
-                  <TableHead className="text-right font-bold">IA Average</TableHead>
+                  <TableHead className="text-center hidden sm:table-cell">Lab</TableHead>
+                  <TableHead className="text-right font-bold hidden sm:table-cell">IA Average</TableHead>
                   <TableHead className="text-right">Save</TableHead>
                 </TableRow>
               </TableHeader>

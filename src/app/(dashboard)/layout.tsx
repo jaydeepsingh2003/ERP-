@@ -1,3 +1,4 @@
+
 'use client'
 
 import Link from "next/link";
@@ -171,19 +172,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               ))}
             </nav>
           </div>
-          <div className="mt-auto p-4">
-            <Card>
-              <CardHeader className="p-2 pt-0 md:p-4">
-                <CardTitle>Need Help?</CardTitle>
-                <CardDescription>
-                  Our AI assistant is here to help you with any questions.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-2 pt-0 md:p-4 md:pt-0">
-                <Chatbot />
-              </CardContent>
-            </Card>
-          </div>
         </div>
       </div>
       <div className="flex flex-col">
@@ -240,13 +228,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {/* Can be used for breadcrumbs or search */}
           </div>
           <UserNav />
+          <div className="md:hidden">
+              <Chatbot />
+          </div>
         </header>
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
           {children}
         </main>
-        <div className="md:hidden">
-            <Chatbot />
-        </div>
       </div>
     </div>
     )

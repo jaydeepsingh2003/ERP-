@@ -1,3 +1,4 @@
+
 'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Bell, Check, Clock, AlertTriangle, PlusCircle, MoreHorizontal, Edit, Trash } from 'lucide-react';
@@ -422,16 +423,18 @@ export default function NotificationsPage() {
                         !notification.read && 'bg-muted/50'
                     )}
                     >
-                    <div className={cn("rounded-full p-2", typeColor[notification.type])}>
+                    <div className={cn("rounded-full p-2 hidden sm:block", typeColor[notification.type])}>
                         <Icon className="h-5 w-5" />
                     </div>
                     <div className="flex-1">
                         <p className="font-semibold">{notification.message}</p>
-                        <div className="flex items-center text-xs text-muted-foreground mt-2">
-                        <Clock className="mr-1 h-3 w-3" />
-                        {notification.createdAt?.toDate ? formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true }) : 'just now'}
-                        <Badge variant="outline" className="ml-2">{notification.type}</Badge>
-                        <span className="ml-2 font-mono text-xs">To: {notification.to.substring(0, 8)}...</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground mt-2">
+                            <div className="flex items-center">
+                                <Clock className="mr-1 h-3 w-3" />
+                                {notification.createdAt?.toDate ? formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true }) : 'just now'}
+                            </div>
+                        <Badge variant="outline">{notification.type}</Badge>
+                        <span className="font-mono text-xs">To: {notification.to.substring(0, 8)}...</span>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -43,7 +44,7 @@ export function Chatbot() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg" variant="default">
+        <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg md:hidden" variant="default">
           <Bot className="h-6 w-6" />
         </Button>
       </SheetTrigger>

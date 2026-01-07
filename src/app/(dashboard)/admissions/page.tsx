@@ -265,14 +265,14 @@ function ApplicationRow({ application }: { application: any }) {
             </TableRow>
 
             <Dialog open={!!selectedApp} onOpenChange={(isOpen) => !isOpen && setSelectedApp(null)}>
-                <DialogContent className="sm:max-w-4xl">
+                <DialogContent className="sm:max-w-4xl w-full max-h-[90vh]">
                 <DialogHeader>
                     <DialogTitle>Application Review: {selectedApp?.formData.fullName}</DialogTitle>
                     <DialogDescription>
                         AI-powered analysis for the application. Review and take action below.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="grid md:grid-cols-2 gap-4 py-4 max-h-[70vh]">
+                <div className="grid md:grid-cols-2 gap-4 py-4 max-h-[70vh] overflow-y-auto">
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-base">Applicant Details</CardTitle>
