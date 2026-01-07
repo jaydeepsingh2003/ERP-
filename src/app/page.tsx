@@ -116,7 +116,7 @@ export default function LandingPage() {
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row justify-center gap-4">
                     <Button size="lg" asChild>
-                        <Link href="/apply">Get Started</Link>
+                        <Link href="#apply">Get Started</Link>
                     </Button>
                     <Button size="lg" variant="outline" asChild>
                         <Link href="#features">Learn More</Link>
