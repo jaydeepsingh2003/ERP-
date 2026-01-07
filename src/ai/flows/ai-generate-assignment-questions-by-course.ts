@@ -21,6 +21,7 @@ const GenerateAssignmentQuestionsByCourseInputSchema = z.object({
   course: z.string().describe('The name of the course.'),
   semester: z.string().describe('The semester for which the assignment is intended.'),
   branch: z.string().describe('The branch or department the course belongs to (e.g., Computer Science).'),
+  syllabusText: z.string().describe('The text content of the course syllabus.'),
 });
 export type GenerateAssignmentQuestionsByCourseInput = z.infer<typeof GenerateAssignmentQuestionsByCourseInputSchema>;
 
@@ -34,14 +35,19 @@ const generateAssignmentQuestionsByCoursePrompt = ai.definePrompt({
   name: 'generateAssignmentQuestionsByCoursePrompt',
   input: {schema: GenerateAssignmentQuestionsByCourseInputSchema},
   output: {schema: GenerateAssignmentQuestionsByCourseOutputSchema},
-  prompt: `You are an expert university instructor. Your task is to generate a set of 5 diverse assignment questions for a university-level course.
+  prompt: `You are an expert university instructor. Your task is to generate a set of 5 diverse assignment questions for a university-level course based on the provided syllabus.
 
   The assignment is for the following context:
   - Course: {{{course}}}
   - Semester: {{{semester}}}
   - Branch: {{{branch}}}
+  
+  Use the following syllabus content as the primary source for generating questions:
+  --- SYLLABUS START ---
+  {{{syllabusText}}}
+  --- SYLLABUS END ---
 
-  Generate a mix of multiple-choice, short-answer, and true-false questions that are appropriate for the specified course, semester, and branch.
+  Generate a mix of multiple-choice, short-answer, and true-false questions that are appropriate for the specified course and directly relate to the syllabus content.
 
   For 'multiple-choice' questions, provide exactly four options and clearly indicate the correct answer.
   For 'short-answer' questions, provide a concise and accurate model answer.

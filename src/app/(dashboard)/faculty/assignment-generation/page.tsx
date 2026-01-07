@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader, Sparkles } from "lucide-react";
+import { Loader, Sparkles, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,7 @@ const assignmentGeneratorSchema = z.object({
   course: z.string().min(1, "Please select a course"),
   semester: z.string().min(1, "Semester is required"),
   branch: z.string().min(1, "Branch is required"),
+  syllabus: z.any().optional(),
 });
 
 type AssignmentGeneratorValues = z.infer<typeof assignmentGeneratorSchema>;
@@ -36,6 +37,8 @@ export default function AssignmentGenerationPage() {
   const [open, setOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [generatedQuestions, setGeneratedQuestions] = React.useState<GenerateAssignmentQuestionsByCourseOutput | null>(null);
+  const [syllabusText, setSyllabusText] = React.useState<string | null>(null);
+  const [syllabusFileName, setSyllabusFileName] = React.useState<string | null>(null);
 
   const { firestore, user } = useFirebase();
   
@@ -64,11 +67,42 @@ export default function AssignmentGenerationPage() {
     },
   });
 
+  const syllabusFileRef = form.register("syllabus");
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSyllabusFileName(file.name);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target?.result as string;
+        setSyllabusText(text);
+      };
+      reader.readAsText(file);
+    } else {
+        setSyllabusFileName(null);
+        setSyllabusText(null);
+    }
+  };
+
+
   const onSubmit = async (data: AssignmentGeneratorValues) => {
+    if (!syllabusText) {
+        toast({
+            variant: "destructive",
+            title: "Syllabus Required",
+            description: "Please upload a syllabus file to generate questions."
+        });
+        return;
+    }
+    
     setIsLoading(true);
     setGeneratedQuestions(null);
     try {
-      const result = await generateAssignmentQuestionsByCourse(data);
+      const result = await generateAssignmentQuestionsByCourse({
+          ...data,
+          syllabusText: syllabusText,
+      });
       setGeneratedQuestions(result);
       setOpen(true);
     } catch (error) {
@@ -87,7 +121,7 @@ export default function AssignmentGenerationPage() {
       <Card>
         <CardHeader>
           <CardTitle>Generate Assignment Questions</CardTitle>
-          <CardDescription>Generate assignment questions based on course, semester, and branch.</CardDescription>
+          <CardDescription>Upload a syllabus and generate relevant questions based on course, semester, and branch.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -132,6 +166,25 @@ export default function AssignmentGenerationPage() {
                   )}
                 />
               </div>
+
+               <FormField
+                control={form.control}
+                name="syllabus"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Syllabus</FormLabel>
+                    <FormControl>
+                        <div className="relative">
+                            <Input type="file" {...syllabusFileRef} onChange={handleFileChange} className="pl-12"/>
+                            <Upload className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                        </div>
+                    </FormControl>
+                    {syllabusFileName && <FormDescription>Uploaded: {syllabusFileName}</FormDescription>}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? <><Loader className="mr-2 h-4 w-4 animate-spin" /> Generating...</> : <><Sparkles className="mr-2 h-4 w-4" /> Generate Questions</>}
               </Button>
