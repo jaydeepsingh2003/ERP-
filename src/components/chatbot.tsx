@@ -9,6 +9,13 @@ import { Bot, Send, User, Loader } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { aiChatbot } from '@/ai/flows/ai-powered-chatbot-assistance';
+import { useIsMobile } from '@/hooks/use-mobile';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface Message {
   text: string;
@@ -20,6 +27,8 @@ export function Chatbot() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+
 
   const handleSend = async () => {
     if (input.trim() === '') return;
@@ -41,18 +50,9 @@ export function Chatbot() {
       setIsLoading(false);
     }
   };
-
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg md:hidden" variant="default" onClick={() => setOpen(true)}>
-          <Bot className="h-6 w-6" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent className="flex flex-col p-0">
-        <SheetHeader className="p-4 border-b">
-          <SheetTitle className="flex items-center gap-2"><Bot /> AI Assistant</SheetTitle>
-        </SheetHeader>
+  
+  const ChatContent = (
+    <>
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-4">
             {messages.map((message, index) => (
@@ -112,6 +112,47 @@ export function Chatbot() {
             </Button>
           </div>
         </div>
+    </>
+  );
+
+  if (isMobile) {
+      return (
+        <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>
+            <Button className="fixed bottom-4 right-4 h-14 w-14 rounded-full shadow-lg md:hidden" variant="default" onClick={() => setOpen(true)}>
+            <Bot className="h-6 w-6" />
+            </Button>
+        </SheetTrigger>
+        <SheetContent className="flex flex-col p-0" side="bottom">
+            <SheetHeader className="p-4 border-b">
+            <SheetTitle className="flex items-center gap-2"><Bot /> AI Assistant</SheetTitle>
+            </SheetHeader>
+            {ChatContent}
+        </SheetContent>
+        </Sheet>
+      )
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button variant="outline" size="icon" className="h-10 w-10" onClick={() => setOpen(true)}>
+                        <Bot className="h-5 w-5" />
+                        <span className="sr-only">AI Chat</span>
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left">AI Assistant</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+      </SheetTrigger>
+      <SheetContent className="flex flex-col p-0">
+        <SheetHeader className="p-4 border-b">
+          <SheetTitle className="flex items-center gap-2"><Bot /> AI Assistant</SheetTitle>
+        </SheetHeader>
+        {ChatContent}
       </SheetContent>
     </Sheet>
   );

@@ -54,6 +54,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const adminNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -200,29 +201,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="sr-only">Toggle navigation menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col">
-              <nav className="grid gap-2 text-lg font-medium">
-                <div className="flex h-14 items-center border-b px-2 lg:h-[60px]">
+            <SheetContent side="left" className="flex flex-col p-0">
+                <div className="flex h-14 items-center border-b px-4">
                     <Link href="/" className="flex items-center gap-2 font-semibold">
                         <Logo/>
                     </Link>
                 </div>
-                 {navItems.map(item => (
-                    <SheetClose asChild key={item.href}>
-                        <Link
-                            href={item.href}
-                            className={cn(
-                                "flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground",
-                                pathname === item.href && "bg-muted text-foreground"
-                            )}
-                        >
-                            <item.icon className="h-5 w-5" />
-                            {item.label}
-                        </Link>
-                    </SheetClose>
-                ))}
-              </nav>
-               <div className="mt-auto">
+                <ScrollArea className="flex-1">
+                    <nav className="grid gap-2 text-lg font-medium p-4">
+                        {navItems.map(item => (
+                            <SheetClose asChild key={item.href}>
+                                <Link
+                                    href={item.href}
+                                    className={cn(
+                                        "flex items-center gap-4 rounded-xl px-3 py-2 text-muted-foreground hover:text-foreground",
+                                        pathname === item.href && "bg-muted text-foreground"
+                                    )}
+                                >
+                                    <item.icon className="h-5 w-5" />
+                                    {item.label}
+                                </Link>
+                            </SheetClose>
+                        ))}
+                    </nav>
+                </ScrollArea>
+               <div className="mt-auto p-4 border-t">
                 <Card>
                   <CardHeader>
                     <CardTitle>Need Help?</CardTitle>
@@ -230,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         Our AI assistant is here to help you with any questions.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-0">
                      <Chatbot />
                   </CardContent>
                 </Card>
